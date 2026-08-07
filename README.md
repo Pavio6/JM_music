@@ -2,7 +2,7 @@
 
 [English](README-en.md)
 
-JM Music 是一个前后端分离的在线音乐与音乐社区项目，由 Spring Boot 后端、Vue 3 用户端和 Vue 3 管理端组成。项目目前以本地开发环境为主，用户端功能较完整，管理端仍有部分页面和接口等待补齐、联调。
+JM Music 是一个前后端分离的在线音乐与音乐社区项目，由 Spring Boot 后端、Vue 3 用户端和 Vue 3 管理端组成。
 
 ## 项目结构
 
@@ -43,12 +43,10 @@ jm_music/
 - 歌曲、歌单和 MV 播放量归档，以及轮播图清理等定时任务
 - 敏感词过滤、音频元数据读取和 MV 封面处理
 
-### 管理端当前状态
+### 管理端
 
 - 已有验证码登录界面、概览卡片、歌手列表、新增和编辑页面
-- 歌曲与专辑页面目前仅为占位页面
 - 后端已经包含用户、歌曲、歌手、专辑、歌单、MV、轮播图、反馈、类型和数据看板等管理 API
-- 管理端尚未与当前后端完全对齐：部分请求使用 `/admin/**`，后端实际管理接口使用 `/api/admin/**`；管理端发送 `Authorization` 请求头，后端当前读取 `token` 请求头；当前后端也没有与管理端 `/admin/auth/login` 对应的控制器。因此管理端不能按现状完整联调
 
 ## 技术栈
 
@@ -68,8 +66,6 @@ jm_music/
 - Redis
 - MinIO
 
-> 仓库当前不包含建表、迁移或种子 SQL。后端启动前必须自行准备与实体和 Mapper 匹配的 `jm_music` 数据库结构；仅创建空数据库无法正常运行完整功能。
-
 ## 本地运行
 
 ### 1. 配置基础服务
@@ -79,10 +75,6 @@ jm_music/
 - `spring.datasource.url`、`username`、`password`
 - `spring.data.redis.host`、`port`、`database`
 - `minio.endpoint`、`accessKey`、`secretKey`
-
-`backend/src/main/resources/application.yml` 当前默认启用 `dev` Profile，后端端口为 `8082`。配置文件中保存的是原开发环境的内网地址和示例凭据，请勿直接用于公共或生产环境。
-
-MinIO 存储桶会在首次上传对应资源时由后端创建。当前代码还会为新建存储桶设置公开读取策略，部署前应根据实际隐私需求复核该行为。
 
 ### 2. 启动后端
 
@@ -108,15 +100,11 @@ Vite 默认地址通常为 `http://localhost:5173`。
 
 ### 4. 启动管理端
 
-管理端 API 地址目前硬编码在 `frontend-management/src/utils/request.ts`，默认指向 `http://localhost:8082`。由于上述接口契约尚未对齐，启动后可以查看界面，但需要先完成管理端与后端联调才能正常使用全部功能。
-
 ```bash
 cd frontend-management
 npm install
 npm run dev -- --port 5174
 ```
-
-这里显式使用 `5174`，以避免与同时运行的用户端冲突。
 
 ## 构建与检查
 
@@ -134,8 +122,6 @@ cd frontend-management
 npm run build
 ```
 
-后端测试或启动会依赖已配置的 MySQL、Redis 和 MinIO。若只需要生成 JAR 且测试环境尚未准备，可使用 `mvn clean package -DskipTests`。
-
 ## 配置说明
 
 - 用户端开发配置：`frontend-user/.env.development`
@@ -143,13 +129,3 @@ npm run build
 - 后端通用配置：`backend/src/main/resources/application.yml`
 - 后端开发配置：`backend/src/main/resources/application-dev.yml`
 - 后端生产配置：`backend/src/main/resources/application-prod.yml`
-
-用户端生产配置当前将 HTTP API/资源地址设为 `127.0.0.1:8081`，WebSocket 地址仍为 `localhost:8082`。生产构建前必须改为实际部署地址，并同步检查 CORS、WebSocket Origin、MinIO 地址和存储桶访问策略。
-
-## 已知限制
-
-- 仓库没有数据库初始化脚本或演示数据
-- 管理端与后端的登录、路由前缀和 Token 请求头尚未统一
-- 管理端歌曲、专辑页面尚未实现，歌手删除操作也仅输出日志
-- 开发和生产配置中仍有环境相关的地址与凭据，应迁移到安全的外部配置或环境变量
-- 仓库当前未提供 Docker Compose、自动化部署配置或 License 文件
