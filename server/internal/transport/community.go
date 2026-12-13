@@ -2,7 +2,7 @@ package transport
 
 import (
 	"context"
-	"github.com/Pavio6/JM_music/server/internal/platform"
+
 	"github.com/coder/websocket"
 	"github.com/gin-gonic/gin"
 	"math"
@@ -17,7 +17,7 @@ func (h handler) Community(c *gin.Context) {
 	}
 	out := Community{People: []Profile{}, Feedback: []Feedback{}}
 	for i, x := range people {
-		p := Profile{Id: x.ID, Alias: x.Alias, Bio: x.Bio, Public: x.Public, Inbox: x.Inbox, Following: x.Following, Follower: x.Follower, Unread: x.Unread}
+		p := Profile{Avatar: x.Avatar, Id: x.ID, Alias: x.Alias, Bio: x.Bio, Public: x.Public, Inbox: x.Inbox, Following: x.Following, Follower: x.Follower, Unread: x.Unread}
 		if i == 0 {
 			out.Me = p
 		} else {
@@ -91,13 +91,8 @@ func (h handler) SendMessage(c *gin.Context, id string) {
 	}
 	ctx := c.Request.Context()
 	user := actor(c).ID
-	count, e := h.auth.Cache.Eval(ctx, `local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],60) end; return n`, []string{"jm:send:" + user}).Int()
-	if e != nil {
+	if e := h.auth.Limit(ctx, "send:"+user, 60); e != nil {
 		fail(c, e)
-		return
-	}
-	if count > 60 {
-		fail(c, platform.ErrLimited)
 		return
 	}
 	h.notify(c, id, h.social.Send(ctx, user, id, x.Id, x.Text))

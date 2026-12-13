@@ -449,6 +449,12 @@ footer {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.portrait {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 50%;
+}
 .contacts {
   display: grid;
   grid-template-columns: minmax(180px, 1fr) 2fr;

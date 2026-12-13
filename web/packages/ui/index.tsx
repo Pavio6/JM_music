@@ -17,6 +17,17 @@ void i18n.use(initReactI18next).init({
     zh: {
       translation: {
         "Sign in": "登录",
+        Register: "注册",
+        "Verification code": "验证码",
+        "New code": "换一张",
+        "Registration failed. Check the fields and code.":
+          "注册失败，请核对输入及验证码。",
+        "Use 3–32 letters, digits or underscores and a password of at least 12 characters (max 72 bytes).":
+          "账号限 3–32 位英文字母、数字或下划线，密码至少 12 个字符且不超过 72 字节。",
+        Avatar: "头像",
+        "Current password": "当前密码",
+        "New password": "新密码",
+        "Change password": "修改密码",
         Account: "账号",
         Password: "密码",
         "Sign in to listen": "登录，开始聆听",
@@ -251,7 +262,19 @@ export function Access({
   const [user, setUser] = useState<Session | null>();
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [challenge, setChallenge] = useState<{ id: string; url: string }>();
+  async function refreshCode() {
+    setBusy(true);
+    try {
+      setChallenge(await unwrap(api.POST("/registration-challenges")));
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
   function clear() {
+    setChallenge(undefined);
     setSession();
     setUser(null);
     setError(false);
@@ -316,6 +339,18 @@ export function Access({
               password: String(f.get("password")),
             };
             try {
+              if (challenge) {
+                await unwrap(
+                  api.POST("/registrations", {
+                    body: {
+                      ...body,
+                      challenge: challenge.id,
+                      answer: String(f.get("answer")),
+                    },
+                  }),
+                );
+                setChallenge(undefined);
+              }
               accept(
                 await unwrap(
                   api.POST(studio ? "/admin/sessions" : "/sessions", { body }),
@@ -323,19 +358,36 @@ export function Access({
               );
             } catch {
               setError(true);
+              if (challenge) await refreshCode();
             } finally {
               setBusy(false);
             }
           }}
         >
           <Brand studio={studio} />
-          <h1>{t(studio ? "Welcome to Studio" : "Sign in to listen")}</h1>
+          <h1>
+            {t(
+              challenge
+                ? "Register"
+                : studio
+                  ? "Welcome to Studio"
+                  : "Sign in to listen",
+            )}
+          </h1>
+          {challenge && (
+            <small>
+              {t(
+                "Use 3–32 letters, digits or underscores and a password of at least 12 characters (max 72 bytes).",
+              )}
+            </small>
+          )}
           <label>
             {t("Account")}
             <input
               required
               autoComplete="username"
-              defaultValue={studio ? "admin" : "listener"}
+              key={challenge ? "signup" : "login"}
+              defaultValue={challenge ? "" : studio ? "admin" : "listener"}
               name="name"
             />
           </label>
@@ -343,19 +395,60 @@ export function Access({
             {t("Password")}
             <input
               required
-              autoComplete="current-password"
+              key={challenge ? "new" : "current"}
+              minLength={challenge ? 12 : undefined}
+              autoComplete={challenge ? "new-password" : "current-password"}
               type="password"
               name="password"
             />
           </label>
+          {challenge && (
+            <>
+              <button
+                type="button"
+                onClick={() => void refreshCode()}
+                disabled={busy}
+              >
+                <img width="144" src={challenge.url} alt="" />
+                {t("New code")}
+              </button>
+              <label>
+                {t("Verification code")}
+                <input
+                  required
+                  key={challenge.id}
+                  name="answer"
+                  pattern="[0-9]{6}"
+                  inputMode="numeric"
+                />
+              </label>
+            </>
+          )}
           {error && (
             <p role="alert">
-              {t("Could not sign in. Check the account and try again.")}
+              {t(
+                challenge
+                  ? "Registration failed. Check the fields and code."
+                  : "Could not sign in. Check the account and try again.",
+              )}
             </p>
           )}
           <button disabled={busy} className="primary">
-            {t("Sign in")}
+            {t(challenge ? "Register" : "Sign in")}
           </button>
+          {!studio && (
+            <button
+              disabled={busy}
+              type="button"
+              onClick={() => {
+                setError(false);
+                if (challenge) setChallenge(undefined);
+                else void refreshCode();
+              }}
+            >
+              {t(challenge ? "Sign in" : "Register")}
+            </button>
+          )}
         </form>
       </section>
     </main>

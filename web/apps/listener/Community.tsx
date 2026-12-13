@@ -290,6 +290,7 @@ export function Community({
   const [song, setSong] = useState(current?.id ?? "");
   const [online, setOnline] = useState(false);
   const [shared, setShared] = useState<boolean>();
+  const [picture, setPicture] = useState(0);
   useEffect(() => {
     let closed = false;
     let socket: WebSocket;
@@ -344,59 +345,137 @@ export function Community({
       </div>
       {error}
       {tab === "Profile" && (
-        <form
-          className="card"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const f = new FormData(e.currentTarget);
-            void run(() =>
-              unwrap(
-                api.PUT("/me/profile", {
-                  body: {
-                    alias: String(f.get("alias")),
-                    bio: String(f.get("bio")),
-                    public: visible,
-                    inbox: visible && f.has("inbox"),
-                  },
-                }),
-              ),
-            );
-          }}
-        >
-          <label>
-            {t("Display name")}
-            <input
-              name="alias"
-              maxLength={60}
-              required={visible}
-              defaultValue={me.alias}
-            />
-          </label>
-          <label>
-            {t("About me")}
-            <input name="bio" maxLength={240} defaultValue={me.bio} />
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={visible}
-              onChange={(e) => setShared(e.target.checked)}
-            />
-            {t("Public profile")}
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              name="inbox"
-              disabled={!visible}
-              defaultChecked={me.inbox}
-            />
-            {t("Allow direct messages")}
-          </label>
-          <button className="primary" disabled={busy}>
-            {t("Save")}
-          </button>
-        </form>
+        <>
+          <section className="card">
+            {me.avatar && (
+              <img
+                className="portrait"
+                alt={t("Avatar")}
+                src={`/api/v1/me/avatars/${me.id}?v=${picture}`}
+              />
+            )}
+            <label>
+              {t("Avatar")} · JPEG / PNG · 2 MiB
+              <input
+                type="file"
+                disabled={busy}
+                accept="image/jpeg,image/png"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (
+                    file &&
+                    (await run(() =>
+                      unwrap(
+                        api.PUT("/me/avatar", {
+                          headers: {
+                            "Content-Type": "application/octet-stream",
+                          },
+                          body: "",
+                          bodySerializer: () => file,
+                        }),
+                      ),
+                    ))
+                  )
+                    setPicture((v) => v + 1);
+                }}
+              />
+            </label>
+          </section>
+          <form
+            className="card"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget);
+              void run(() =>
+                unwrap(
+                  api.PUT("/me/profile", {
+                    body: {
+                      alias: String(f.get("alias")),
+                      bio: String(f.get("bio")),
+                      public: visible,
+                      inbox: visible && f.has("inbox"),
+                    },
+                  }),
+                ),
+              );
+            }}
+          >
+            <label>
+              {t("Display name")}
+              <input
+                name="alias"
+                maxLength={60}
+                required={visible}
+                defaultValue={me.alias}
+              />
+            </label>
+            <label>
+              {t("About me")}
+              <input name="bio" maxLength={240} defaultValue={me.bio} />
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={visible}
+                onChange={(e) => setShared(e.target.checked)}
+              />
+              {t("Public profile")}
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                name="inbox"
+                disabled={!visible}
+                defaultChecked={me.inbox}
+              />
+              {t("Allow direct messages")}
+            </label>
+            <button className="primary" disabled={busy}>
+              {t("Save")}
+            </button>
+          </form>
+          <form
+            className="card"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const form = new FormData(e.currentTarget);
+              if (
+                await run(() =>
+                  unwrap(
+                    api.PUT("/me/password", {
+                      body: {
+                        current: String(form.get("current")),
+                        password: String(form.get("password")),
+                      },
+                    }),
+                  ),
+                )
+              )
+                location.reload();
+            }}
+          >
+            <label>
+              {t("Current password")}
+              <input
+                name="current"
+                type="password"
+                required
+                autoComplete="current-password"
+              />
+            </label>
+            <label>
+              {t("New password")}
+              <input
+                type="password"
+                name="password"
+                required
+                minLength={12}
+                autoComplete="new-password"
+              />
+            </label>
+            <button disabled={busy}>{t("Change password")}</button>
+          </form>
+        </>
       )}
       {tab === "Messages" && (
         <div className="contacts">
@@ -406,6 +485,13 @@ export function Community({
               const params = { path: { id: p.id } };
               return (
                 <article key={p.id}>
+                  {p.avatar && (
+                    <img
+                      className="portrait"
+                      alt=""
+                      src={`/api/v1/me/avatars/${p.id}`}
+                    />
+                  )}
                   <button
                     aria-pressed={peer === p.id}
                     onClick={() => setPeer(p.id)}

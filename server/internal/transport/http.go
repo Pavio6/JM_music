@@ -91,10 +91,15 @@ func (h handler) guard(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), timeout)
 	defer cancel()
 	c.Request = c.Request.WithContext(ctx)
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 32768)
 	path := strings.TrimPrefix(c.FullPath(), "/api/v1")
+	limit := int64(32768)
+	if path == "/me/avatar" {
+		limit = 2 << 20
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
+	registration := path == "/registrations" || path == "/registration-challenges"
 	admin := h.role == "admin"
-	if !admin && (strings.HasPrefix(path, "/admin/") || strings.HasPrefix(path, "/uploads")) || admin && (path == "/sessions" || strings.HasPrefix(path, "/me/")) {
+	if !admin && (strings.HasPrefix(path, "/admin/") || strings.HasPrefix(path, "/uploads")) || admin && (registration || path == "/sessions" || strings.HasPrefix(path, "/me/")) {
 		fail(c, platform.ErrForbidden)
 		return
 	}
@@ -103,7 +108,7 @@ func (h handler) guard(c *gin.Context) {
 		fail(c, platform.ErrForbidden)
 		return
 	}
-	if path == "/sessions" || path == "/admin/sessions" {
+	if registration || path == "/sessions" || path == "/admin/sessions" {
 		c.Next()
 		return
 	}

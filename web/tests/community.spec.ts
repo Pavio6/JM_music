@@ -28,9 +28,29 @@ test("two listeners reconnect, recall and clear only their side", async ({
   const other = await browser.newPage();
   const a = "North" + Date.now();
   const b = "South" + Date.now();
+  await page.goto("http://127.0.0.1:5173/");
+  await page.getByRole("button", { name: "Register" }).click();
+  await expect(page.getByLabel("Verification code")).toBeVisible();
+  await expect
+    .poll(() =>
+      page
+        .locator("button img")
+        .evaluate((img) => (img as HTMLImageElement).naturalWidth),
+    )
+    .toBe(72);
   await login(page, "listener");
   await login(other, "second");
   try {
+    await page
+      .locator("input[type=file]")
+      .setInputFiles("../.local/sample/orbit.png");
+    await expect
+      .poll(() =>
+        page
+          .locator("img.portrait")
+          .evaluate((img) => (img as HTMLImageElement).naturalWidth),
+      )
+      .toBe(256);
     await configure(page, a, true);
     await configure(other, b, true);
     for (const [site, alias] of [
