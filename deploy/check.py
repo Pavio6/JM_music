@@ -223,6 +223,12 @@ try:
     assert any(
         p["id"] == me and p["follower"] for p in second.call("/me/community")["people"]
     )
+    start = second.call("/me/changes?after=0")
+    after = start[-1]["revision"] if start else 0
+    while len(start) == 100:
+        start = second.call("/me/changes?after=" + str(after))
+        if start:
+            after = start[-1]["revision"]
     for _ in range(2):
         user.call(send, msg, expect=204)
     user.call(send, dict(msg, text="Different"), expect=409)
@@ -233,6 +239,9 @@ try:
     assert user.call(send)[0]["read"]
     user.call(command, method="DELETE", expect=204)
     assert second.call(receive)[0]["text"] == "" and second.call(receive)[0]["recalled"]
+    changes = second.call("/me/changes?after=" + str(after))
+    assert [item["kind"] for item in changes] == ["sent", "read", "recall"]
+    assert [item["revision"] for item in changes] == list(range(after + 1, after + 4))
     user.call("/me/follows/" + peer, method="DELETE", expect=204)
 finally:
     for client, profile in zip(pair, profiles):

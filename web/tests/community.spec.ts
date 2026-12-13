@@ -67,6 +67,26 @@ test("two listeners reconnect, recall and clear only their side", async ({
       await page.getByRole("button", { name: "Send", exact: true }).click();
       await expect(page.getByText(text, { exact: true })).toBeVisible();
     };
+    await page
+      .getByLabel("Shared picture")
+      .setInputFiles("../.local/sample/orbit.png");
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    const picture = other.getByRole("img", { name: "Shared picture" }).last();
+    await expect
+      .poll(() => picture.evaluate((i) => (i as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
+    const url = await picture.getAttribute("src");
+    await page
+      .locator(".bubble.mine")
+      .filter({ has: page.locator("img") })
+      .last()
+      .getByRole("button", { name: "Recall" })
+      .click();
+    await expect
+      .poll(() =>
+        other.evaluate(async (url) => (await fetch(url!)).status, url),
+      )
+      .toBe(404);
     await send(a + " live");
     await expect(other.getByText(a + " live", { exact: true })).toBeVisible();
     await other.goto("about:blank");

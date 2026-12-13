@@ -42,6 +42,7 @@ function Conversation({ peer, me }: { peer: Person; me: Person }) {
   const { busy, run, error } = useWrite();
   const [before, setBefore] = useState<number>();
   const [draft, setDraft] = useState("");
+  const [picture, setPicture] = useState<File>();
   const key = useRef("");
   const params = { path: { id: peer.id }, query: { before } };
   const messages = useQuery({
@@ -88,7 +89,15 @@ function Conversation({ peer, me }: { peer: Person; me: Person }) {
         .reverse()
         .map((m) => (
           <div className={m.mine ? "bubble mine" : "bubble"} key={m.id}>
-            <p>{m.recalled ? t("Message recalled") : m.text}</p>
+            {m.picture ? (
+              <img
+                loading="lazy"
+                alt={t("Shared picture")}
+                src={`/api/v1/me/pictures/${m.id}`}
+              />
+            ) : (
+              <p>{m.recalled ? t("Message recalled") : m.text}</p>
+            )}
             {m.mine && !m.recalled && (
               <>
                 <small>{t(m.read ? "Read" : "Sent")}</small>
@@ -131,25 +140,35 @@ function Conversation({ peer, me }: { peer: Person; me: Person }) {
           className="bar"
           onSubmit={async (e) => {
             e.preventDefault();
+            const form = e.currentTarget;
             key.current ||= newID();
             if (
               await run(() =>
                 unwrap(
-                  api.POST("/me/conversations/{id}", {
-                    params: { path: { id: peer.id } },
-                    body: { id: key.current, text: draft },
-                  }),
+                  picture
+                    ? api.PUT("/me/conversations/{peer}/pictures/{id}", {
+                        params: { path: { peer: peer.id, id: key.current } },
+                        headers: { "Content-Type": "application/octet-stream" },
+                        body: "",
+                        bodySerializer: () => picture,
+                      })
+                    : api.POST("/me/conversations/{id}", {
+                        params: { path: { id: peer.id } },
+                        body: { id: key.current, text: draft },
+                      }),
                 ),
               )
             ) {
               key.current = "";
+              form.reset();
+              setPicture(undefined);
               setDraft("");
               setBefore(undefined);
             }
           }}
         >
           <input
-            disabled={busy}
+            disabled={busy || !!picture}
             value={draft}
             onChange={(e) => {
               setDraft(e.target.value);
@@ -160,7 +179,20 @@ function Conversation({ peer, me }: { peer: Person; me: Person }) {
             aria-label={t("Message")}
             placeholder={t("Message")}
           />
-          <button disabled={busy || !draft.trim()} className="primary">
+          <input
+            type="file"
+            aria-label={t("Shared picture")}
+            disabled={busy || !!draft}
+            accept="image/png,image/jpeg"
+            onChange={(e) => {
+              setPicture(e.target.files?.[0]);
+              key.current = "";
+            }}
+          />
+          <button
+            disabled={busy || (!draft.trim() && !picture)}
+            className="primary"
+          >
             <Send />
             {t("Send")}
           </button>
@@ -295,6 +327,19 @@ export function Community({
     let closed = false;
     let socket: WebSocket;
     let timer: number;
+    let after = 0;
+    async function catchUp() {
+      // Revalidate cached pages after a gap, including pages with older recalled messages.
+      while (!closed) {
+        const events = await unwrap(
+          api.GET("/me/changes", { params: { query: { after } } }),
+        );
+        if (!events.length) break;
+        after = Math.max(after, events[events.length - 1].revision);
+        if (events.length < 100) break;
+      }
+      if (!closed) await client.invalidateQueries({ queryKey: ["community"] });
+    }
     // Refresh only through authenticated HTTP; events contain no private payload.
     function connect() {
       socket = new WebSocket(
@@ -302,7 +347,7 @@ export function Community({
       );
       socket.onmessage = () => {
         setOnline(true);
-        void client.invalidateQueries({ queryKey: ["community"] });
+        void catchUp().catch(() => setOnline(false));
       };
       socket.onclose = () => {
         if (!closed) {
@@ -497,6 +542,7 @@ export function Community({
                     onClick={() => setPeer(p.id)}
                   >
                     {p.alias || t("Private")} · {p.unread}
+                    {p.online && ` · ${t("Online")}`}
                   </button>
                   <p>{p.bio}</p>
                   {p.follower && <small>{t("Follows you")}</small>}
