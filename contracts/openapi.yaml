@@ -1,0 +1,155 @@
+openapi: 3.0.3
+info: {title: JM Music, version: 0.2.0}
+servers: [{url: /api/v1}]
+paths:
+  /sessions:
+    post: &login
+      operationId: Login
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Credentials'}}}
+      responses: &session
+        '200': {description: Authenticated, content: {application/json: {schema: {$ref: '#/components/schemas/Session'}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /admin/sessions:
+    post:
+      <<: *login
+      operationId: AdminLogin
+  /me:
+    get: {operationId: Me, responses: *session}
+    delete: {operationId: Logout, responses: &empty {'204': {description: Done}, default: {$ref: '#/components/responses/Error'}}}
+  /admin/artists:
+    get:
+      operationId: Artists
+      responses: &options
+        '200': {description: Options, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Option'}}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: AddArtist
+      requestBody: &name
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Name'}}}
+      responses: &created
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Option'}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /admin/albums:
+    get:
+      operationId: Albums
+      parameters: [{name: artist, in: query, required: true, schema: {type: string}}]
+      responses: *options
+    post:
+      operationId: AddAlbum
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/NewAlbum'}}}
+      responses: *created
+  /uploads:
+    post:
+      operationId: Upload
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/UploadRequest'}}}
+      responses:
+        '201': {description: Signed PUT, content: {application/json: {schema: {$ref: '#/components/schemas/Ticket'}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /uploads/{id}/complete:
+    parameters: &id [{name: id, in: path, required: true, schema: {type: string}}]
+    post: {operationId: Complete, responses: *empty}
+  /uploads/{id}:
+    parameters: *id
+    get:
+      operationId: UploadStatus
+      responses:
+        '200': {description: Processing status, content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /admin/songs:
+    post:
+      operationId: Draft
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DraftInput'}}}
+      responses: *created
+    get: {operationId: Studio, responses: &songs {'200': {description: Songs, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Song'}}}}}, default: {$ref: '#/components/responses/Error'}}}
+  /admin/songs/{id}/publish:
+    parameters: *id
+    post: {operationId: Publish, responses: *empty}
+  /search:
+    get:
+      operationId: Search
+      parameters:
+        - {name: q, in: query, schema: {type: string, maxLength: 120}}
+        - {name: ids, in: query, description: Comma-separated queue IDs, schema: {type: string, maxLength: 3299}}
+      responses: *songs
+  /songs/{id}/playback-grants:
+    parameters: *id
+    post:
+      operationId: Grant
+      responses:
+        '200': {description: Short-lived playback URL, content: {application/json: {schema: {$ref: '#/components/schemas/Grant'}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /me/queue:
+    get: {operationId: Queue, responses: &queue {'200': {description: Saved queue, content: {application/json: {schema: {$ref: '#/components/schemas/Queue'}}}}, default: {$ref: '#/components/responses/Error'}}}
+    put:
+      operationId: SaveQueue
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Queue'}}}
+      responses: *queue
+components:
+  responses:
+    Error:
+      description: Request failed
+      content: {application/json: {schema: {type: object, required: [code, message, requestId], properties: {code: {type: string}, message: {type: string}, requestId: {type: string}}}}}
+  schemas:
+    Credentials:
+      type: object
+      required: [name, password]
+      properties: {name: {type: string}, password: {type: string, format: password}}
+    Session:
+      type: object
+      required: [name, csrf, role]
+      properties: {name: {type: string}, csrf: {type: string}, role: {type: string}}
+    Name:
+      type: object
+      required: [name]
+      properties: {name: {type: string}}
+    NewAlbum:
+      type: object
+      required: [name, artistId]
+      properties: {name: {type: string}, artistId: {type: string}}
+    Option:
+      type: object
+      required: [name, id]
+      properties: {name: {type: string}, id: {type: string}}
+    UploadRequest:
+      type: object
+      required: [kind, size]
+      properties: {kind: {type: string, enum: [audio, cover, lyrics]}, size: {type: integer, format: int64}}
+    Ticket:
+      type: object
+      required: [id, url]
+      properties: {id: {type: string}, url: {type: string}}
+    Status:
+      type: object
+      required: [status]
+      properties: {status: {type: string}}
+    DraftInput:
+      type: object
+      required: [name, albumId, audio, cover]
+      properties: {name: {type: string}, albumId: {type: string}, audio: {type: string}, cover: {type: string}, lyrics: {type: string}}
+    Song:
+      type: object
+      required: [id, name, artist, album, cover, status, durationMs]
+      properties: {id: {type: string}, name: {type: string}, artist: {type: string}, album: {type: string}, cover: {type: string}, status: {type: string}, durationMs: {type: integer}}
+    Grant:
+      type: object
+      required: [url, lyrics, expiresIn]
+      properties: {url: {type: string}, lyrics: {type: string}, expiresIn: {type: integer}}
+    Queue:
+      type: object
+      required: [version, ids, current, mode]
+      properties:
+        version: {type: integer, minimum: 0}
+        ids: {type: array, items: {type: string}, maxItems: 100}
+        current: {type: integer, minimum: 0}
+        mode: {type: string, enum: [sequence, single, shuffle]}
