@@ -52,11 +52,5 @@ if os.getenv("BASE") and os.getenv("HEAD"):
     )
     if result.returncode == 0:
         paths = result.stdout.decode(errors="replace").rstrip("\0").split("\0")
-# While the legacy tree is still checked out, only repository-level checks apply.
-server, web, contracts, integration = scope(paths)
-if os.path.isfile("backend/pom.xml") and not os.path.exists("server"):
-    server, web, contracts, integration = False, "none", False, False
-for key, value in zip(
-    ["server", "web", "contracts", "integration"], (server, web, contracts, integration)
-):
+for key, value in zip(["server", "web", "contracts", "integration"], scope(paths)):
     print(f"{key}={str(value).lower()}")

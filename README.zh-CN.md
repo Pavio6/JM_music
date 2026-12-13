@@ -1,0 +1,29 @@
+# JM Music 本地开发版
+
+[English](README.md) · [开发方案](GO_REACT_REBUILD_PLAN.md) · [阶段验收及待办](docs/milestones.md)
+
+当前是 Go + React 重构分支的首个可运行版本，旧 Java/Vue 代码保存在 `e57d125`。仅用于本机开发，不要开放公网访问。
+
+## 启动
+
+准备 Go 1.27.5+、Node.js 24、pnpm 11.10.0、Docker Compose v2+、Bash、Make、Python 3.10+ 和 OpenSSL。先启动 Docker，在仓库根目录运行：
+
+```sh
+make bootstrap
+make dev
+```
+
+首次初始化会创建本地 `.env`、启动依赖、应用迁移并生成测试账号和原创示例媒体。重复初始化不会覆盖已有账号密码；保留 `.env`，不要提交到 Git。
+
+| 站点（请使用原地址） | 账号 | 在 `.env` 中查看密码 |
+|---|---|---|
+| [管理端](http://localhost:5174) | `admin` | `ADMIN_PASSWORD` |
+| [用户端](http://127.0.0.1:5173) | `listener` | `LISTENER_PASSWORD` |
+
+1. 管理端点击语言图标可切换中文。在新建歌曲区域添加歌手、专辑，填写歌名，上传 `.local/sample/` 下的 `orbit.wav`、`orbit.png` 和可选的 `orbit.lrc`。创建草稿，试听后发布。
+2. 用户端搜索该曲目并播放。切换到播放队列，点击底栏封面展开歌词，刷新后应恢复队列但不自动播放。
+3. `Ctrl+C` 停止本地开发服务，`make stop` 停止容器并保留数据。重新启动前运行 `make bootstrap`。Go 代码修改后重启 `make dev`。
+
+## 验证
+
+`make check` 检查代码并构建。服务运行期间，`make smoke` 执行接口和存储检查，`make e2e` 使用已安装的 Google Chrome 执行双端浏览器测试。两者会写入测试曲目并修改测试账号的队列，只能在独立的本地测试数据上执行。

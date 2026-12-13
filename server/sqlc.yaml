@@ -1,0 +1,11 @@
+version: '2'
+sql:
+  - engine: mysql
+    schema: migrations
+    queries: internal/modules/catalog/queries.sql
+    gen:
+      go:
+        package: store
+        out: internal/modules/catalog/store
+        emit_empty_slices: true
+        omit_unused_structs: true
