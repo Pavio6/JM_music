@@ -101,14 +101,60 @@ test("publish, search, play across navigation and restore a paused queue", async
   await renewal;
   await expect.poll(position).toBeGreaterThan(pausedAt);
   await listener.getByRole("button", { name: "Now playing" }).click();
-  await expect(listener.getByRole("dialog")).toContainText("Final movement");
+  const dialog = listener.getByRole("dialog");
+  const active = dialog.locator('.lyrics [aria-current="true"]');
+  await dialog.getByRole("button", { name: "Pause", exact: true }).click();
+  await dialog.getByRole("button", { name: "Final movement" }).click();
+  await expect(active).toHaveText("Final movement");
+  await expect.poll(position).toBeCloseTo(16, 0);
+  await dialog.getByRole("button", { name: "Orbit", exact: true }).click();
+  await expect(active).toHaveText("Orbit");
+  await expect.poll(position).toBe(0);
   await shot(listener, "player");
   await listener.keyboard.press("Escape");
+  const mode = listener.locator("footer .mode");
+  // Repeated local runs may start in any saved mode.
+  for (
+    let i = 0;
+    i < 2 &&
+    (await mode.getAttribute("aria-label")) !== "Playback mode: Repeat all";
+    i++
+  ) {
+    await mode.click();
+    await expect(mode).toBeEnabled();
+  }
+  await expect(mode).toHaveAccessibleName("Playback mode: Repeat all");
+  await listener.route(
+    "**/api/v1/me/queue",
+    (route) => route.fulfill({ status: 409, json: { code: "conflict" } }),
+    { times: 1 },
+  );
+  await mode.click();
+  await expect(listener.getByRole("alert")).toContainText("Queue changed");
+  await expect(mode).toHaveAccessibleName("Playback mode: Repeat all");
+  await mode.click();
+  await expect(mode).toHaveAccessibleName("Playback mode: Repeat one");
+  const replay = listener.waitForResponse(
+    (r) => r.url().endsWith("/playback-grants") && r.ok(),
+  );
+  await listener.getByRole("slider", { name: "Seek" }).fill("23.5");
+  await listener.getByRole("button", { name: "Play", exact: true }).click();
+  await replay;
+  await expect.poll(position).toBeLessThan(5);
+  await listener.getByRole("button", { name: "Pause", exact: true }).click();
   await listener.reload();
   await expect(listener.locator("footer")).toContainText(title);
   await expect(
     listener.getByRole("button", { name: "Play", exact: true }),
   ).toBeVisible();
+  await expect(mode).toHaveAccessibleName("Playback mode: Repeat one");
+  await mode.click();
+  await expect(mode).toHaveAccessibleName("Playback mode: Shuffle");
+  await listener.getByRole("button", { name: "Language" }).click();
+  await expect(mode).toHaveAccessibleName("播放模式: 随机播放");
+  await mode.click();
+  await expect(mode).toHaveAccessibleName("播放模式: 列表循环");
+  await listener.getByRole("button", { name: "Language" }).click();
   for (const width of [360, 390, 768, 1024, 1440]) {
     await listener.setViewportSize({ width, height: 820 });
     await expect
