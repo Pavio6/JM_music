@@ -29,7 +29,10 @@ test("publish, search, play across navigation and restore a paused queue", async
 }, testInfo) => {
   const title = "Orbit " + Date.now().toString().slice(-7);
   const shot = (p: Page, name: string) =>
-    p.screenshot({ path: testInfo.outputPath(`${name}.png`) });
+    p.screenshot({
+      animations: "disabled",
+      path: testInfo.outputPath(`${name}.png`),
+    });
   await signIn(page, true);
   await page
     .getByRole("textbox", { name: "Add artist" })
@@ -242,6 +245,17 @@ test("publish, search, play across navigation and restore a paused queue", async
     .click();
   await expect(liked.getByRole("button", { name: "Remove" })).toBeVisible();
   await shot(listener, "library");
+  await listener.setViewportSize({ width: 360, height: 820 });
+  await listener.getByRole("button", { name: "Theme" }).click();
+  await listener.getByRole("button", { name: "Language" }).click();
+  await expect(listener.locator("footer")).toContainText(title);
+  await expect
+    .poll(() => listener.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(360);
+  await expect(listener.getByText(/今日收听.*分钟/)).toBeVisible();
+  await shot(listener, "library-mobile-zh");
+  await listener.getByRole("button", { name: "Language" }).click();
+  await listener.setViewportSize({ width: 1440, height: 820 });
   listener.once("dialog", (d) => d.accept());
   await listener.getByRole("button", { name: "Delete playlist" }).click();
   await expect(

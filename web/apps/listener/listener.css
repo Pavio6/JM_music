@@ -249,6 +249,12 @@
   width: min(310px, 100%);
   min-width: 0;
 }
+.bar label:has(input[type="checkbox"]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
 .bar input[type="checkbox"] {
   width: auto;
   margin-right: 6px;

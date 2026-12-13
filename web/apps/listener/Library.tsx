@@ -188,7 +188,7 @@ export function LibraryPanel({
   play: (songs: Song[], index: number, playlist?: string) => void;
   disabled: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [tab, setTab] = useState(
     () => new URLSearchParams(location.search).get("playlist") || "favorites",
   );
@@ -232,8 +232,9 @@ export function LibraryPanel({
         <button onClick={library.refresh}>{t("Refresh")}</button>
       </div>
       <small>
-        {t("Today (UTC)")} · {Math.floor(data.data.todayMs / 60000)} min ·{" "}
-        {t("Updated")} {new Date(data.data.asOf).toLocaleTimeString()}
+        {t("Today (UTC)")} · {Math.floor(data.data.todayMs / 60000)} {t("min")}{" "}
+        · {t("Updated")}{" "}
+        {new Date(data.data.asOf).toLocaleTimeString(i18n.language)}
       </small>
       <div className="tabs">
         {data.data.topArtists.length > 0 && (
@@ -357,7 +358,12 @@ export function LibraryPanel({
       )}
       <div className="bar">
         <h2>
-          {selected?.name ?? t(views[tab as keyof typeof views] ?? "Playlist")}
+          {selected?.name ??
+            t(
+              Object.hasOwn(views, tab)
+                ? views[tab as keyof typeof views]
+                : "Playlist",
+            )}
         </h2>
         {selected && (
           <button

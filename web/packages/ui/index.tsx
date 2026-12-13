@@ -106,6 +106,7 @@ void i18n.use(initReactI18next).init({
         "Rising 50": "飙升榜",
         "New 50": "新歌榜",
         "Today (UTC)": "今日收听 (UTC)",
+        min: "分钟",
         Updated: "更新于",
         "New playlist": "新建歌单",
         Create: "创建",

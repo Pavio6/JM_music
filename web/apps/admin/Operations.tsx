@@ -58,7 +58,7 @@ function actions(section: string, status: string): OperationInput["action"][] {
   }
 }
 export function Operations({ readOnly }: { readOnly: boolean }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const client = useQueryClient();
   const [page, setPage] = useState(1);
   const [section, setSection] = useState(sections[0]);
@@ -309,7 +309,8 @@ export function Operations({ readOnly }: { readOnly: boolean }) {
       {data && (
         <>
           <small>
-            {t("Updated")} {new Date(data.asOf).toLocaleString()} · {data.total}
+            {t("Updated")} {new Date(data.asOf).toLocaleString(i18n.language)} ·{" "}
+            {data.total}
           </small>
           {selected.length > 0 && (
             <div>

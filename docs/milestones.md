@@ -1,4 +1,25 @@
-# M0–M2 delivery record
+# Development evidence and acceptance gates
+
+## M3–M5 local integration
+
+The following rows record exercises, not milestone sign-off. The PRs are stacked; reproduce on the top branch using disposable data. `make bootstrap`, `make dev`, then `make check`, `make smoke` and `make e2e` from a second shell. Smoke tests modify accounts, visibility, queues, publications and audit history. Chromium uses separate listener, second listener, Studio and read-only Studio sessions. Never run against shared data.
+
+| Area | Changes and evidence | Still required |
+|---|---|---|
+| F01 | #54, #58: enrollment, credentials, avatar, user state and revoked sessions; opt-in integration test and HTTP checks | Review registration abuse controls, old hashes and role permissions |
+| F02 | #64, #72: placement windows, artist shelves, editorial and shared playlists, category filters; smoke checks future and withdrawn slots | Product review for curated content, larger catalogs and preview fidelity |
+| F03 | #56, #62, #74: scoped search, credits, MV withdrawal, reassignment, reversible song retirement; API and browser tests | Legacy ID redirects, unused credit retirement and full media replacement parity |
+| F04 | #48, #50, #56, #74: playback, lyrics, queue, downloads and exclusive video; simulated clock advance, version conflict and partial queue tests | Device and real expiry testing, download policy and full decoding review |
+| F05 | #50, #72: ordered private and editorial lists, version conflicts and favorites | Confirm album favorites, catalog limits and independent cover editing |
+| F06 | #50, #66: three charts, personal artist and track rankings, event deduplication and daily archives. Mixed-day replay uses connection-local MySQL fixtures | Verify legacy counters and UTC boundary; song credit at 30 seconds or half duration, whichever comes first. Explicit collection starts and MV playback are separate, not royalty metrics |
+| F07 | #52, #64, #68: opt-in profiles, follows, list visibility, replies, likes and moderation; cross-account withdrawal checks | Independent privacy review and large-directory pagination |
+| F08 | #52, #60, #75: live delivery, image revocation, single-side removal, forced socket loss and nonzero cursor recovery on the same page | Sustained outage, multi-device and load testing; image retention and cleanup |
+| F09 | #52, #68, #74, #75: settings, feedback and response filters; language and theme changes with a restored queue | Translation and accessibility review across all screens |
+| F10 | #54, #64, #66, #74, #75: role enforcement, bulk rollback, retries, read-only reports and audit, 360 and 768 px checks | Incident and maintenance UX, release rehearsal, load and recovery evidence |
+
+[Offline staging](offline-rehearsal.md) (#70) covers a synthetic 101-row snapshot only. No live source or destination is connected. An authorized export, real schema mapping, full restore rehearsal and independent review are blocking gates. Automated checks, viewport checks and self-review are not visual sign-off, independent approval or authorization to merge.
+
+## Historical M0–M2 delivery record
 
 Scope: local development, one operator and one listener, synthetic assets only. Legacy baseline: `main@e57d125`. This is an engineering preview, not approval to replace a running installation. [Local setup](../README.md) · [Plan](../GO_REACT_REBUILD_PLAN.md) · [GitHub handoff](github.md)
 
