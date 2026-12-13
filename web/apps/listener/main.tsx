@@ -102,6 +102,7 @@ function Listen({ logout }: { logout: () => void }) {
   const [lyrics, setLyrics] = useState<string | null | undefined>("");
   const [history, setHistory] = useState<number[]>([]);
   const [ended, setEnded] = useState(false);
+  const [queueConflict, setQueueConflict] = useState(false);
   const [saved, setSaved] = useState<Queue>();
   const [pending, setPending] = useState(false);
   const version = useRef(0);
@@ -268,6 +269,7 @@ function Listen({ logout }: { logout: () => void }) {
       const next = await unwrap(api.PUT("/me/queue", { body }));
       if (lifetime.signal.aborted) return;
       // Commit shuffle history only after the versioned queue write succeeds.
+      setQueueConflict(false);
       setSaved(next);
       setHistory(positions);
       if (
@@ -282,8 +284,10 @@ function Listen({ logout }: { logout: () => void }) {
         setLyrics("");
       } else if (start) void play(next.ids[next.current], 0, false, playlist);
     } catch (e) {
+      const conflict = e instanceof Error && e.message === "conflict";
+      if (conflict) setQueueConflict(true);
       setMessage(
-        e instanceof Error && e.message === "conflict"
+        conflict
           ? "Queue changed. Reload to sync."
           : "Could not save queue. Try again.",
       );
@@ -338,7 +342,8 @@ function Listen({ logout }: { logout: () => void }) {
   }, [audio]);
   const finish = useEffectEvent(() => {
     setEnded(false);
-    if (!message) step("ended");
+    // A transient write failure leaves the committed queue usable; a stale version does not.
+    if (!queueConflict) step("ended");
   });
   useEffect(() => {
     // The song can finish while a mode change is in flight. Use the committed mode.

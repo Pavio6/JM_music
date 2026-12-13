@@ -1,0 +1,117 @@
+import { readFileSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
+
+// Keep fault injection isolated from the shared listener queue, but use real media events.
+async function openQueue(page: Page, names: string[], failure?: number) {
+  const audio =
+    "data:audio/wav;base64," +
+    readFileSync("../.local/sample/orbit.wav").toString("base64");
+  const songs = names.map((name) => ({
+    id: name.repeat(32),
+    name,
+    artist: "Demo",
+    album: "Demo",
+    durationMs: 24000,
+    cover: "data:,",
+  }));
+  let queue = {
+    ids: songs.map((s) => s.id),
+    current: 0,
+    mode: "sequence",
+    version: 1,
+  };
+  const writes: (typeof queue)[] = [];
+  await page.addInitScript(() => {
+    const Original = window.Audio;
+    window.Audio = class extends Original {
+      constructor() {
+        super();
+        Object.assign(window, { sample: this });
+      }
+    };
+  });
+  await page.route("**/api/v1/**", (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    const send = (json: unknown) => route.fulfill({ json });
+    if (path.endsWith("/me"))
+      return send({
+        role: "listener",
+        name: "test",
+        csrf: "test",
+        readOnly: false,
+      });
+    if (path.endsWith("/me/library"))
+      return send({
+        artists: [],
+        favorites: [],
+        playlists: [],
+        hot: [],
+        topArtists: [],
+      });
+    if (path.endsWith("/search")) return send(songs);
+    if (path.endsWith("/playback-grants"))
+      return send({ url: audio, lyrics: "", expiresIn: 300 });
+    if (path.endsWith("/me/queue")) {
+      if (req.method() === "PUT") {
+        const next = req.postDataJSON();
+        writes.push(next);
+        if (failure && writes.length === 1)
+          return route.fulfill({
+            status: failure,
+            json: { code: failure === 409 ? "conflict" : "temporary" },
+          });
+        queue = { ...next, version: queue.version + 1 };
+      }
+      return send(queue);
+    }
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("http://127.0.0.1:5173/queue");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.waitForFunction(() => window.sample.currentTime > 0);
+  return writes;
+}
+declare global {
+  interface Window {
+    sample: HTMLAudioElement;
+  }
+}
+for (const status of [503, 409]) {
+  test(`natural completion after mode write returns ${status}`, async ({
+    page,
+  }) => {
+    const writes = await openQueue(page, ["a", "b"], status);
+    await page.locator("footer .mode").click();
+    await expect(page.getByRole("alert")).toContainText(
+      status === 409 ? "Queue changed" : "Could not save queue",
+    );
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const audio = window.sample;
+          audio.addEventListener("ended", () => resolve(), { once: true });
+          audio.currentTime = audio.duration - 0.3;
+        }),
+    );
+    if (status === 409) {
+      await expect(
+        page.getByRole("button", { name: "Play", exact: true }),
+      ).toBeVisible();
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
+      expect(writes).toHaveLength(1);
+    } else {
+      await expect(page.locator("footer .current b")).toHaveText("b");
+      expect(writes[1]).toMatchObject({
+        mode: "sequence",
+        current: 1,
+        version: 1,
+      });
+    }
+  });
+}
