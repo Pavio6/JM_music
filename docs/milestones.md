@@ -19,6 +19,12 @@ The following rows record exercises, not milestone sign-off. The PRs are stacked
 
 [Offline staging](offline-rehearsal.md) (#70) covers a synthetic 101-row snapshot only. No live source or destination is connected. An authorized export, real schema mapping, full restore rehearsal and independent review are blocking gates. Automated checks, viewport checks and self-review are not visual sign-off, independent approval or authorization to merge.
 
+### Build-only rehearsal (#77)
+
+Run `bash deploy/rehearse.sh` from a reviewed commit after full regression. It builds the **committed tree**, not local edits, targeting Linux amd64. It writes separate listener, Studio and migration archives, their checksums and a revision manifest under a fresh `.local/rehearsal.*` directory. The two untagged local image IDs are not registry digests. The scratch images are packaging probes only; production trust roots, runtime settings, image signing, protected tags and rollback validation are outside this test. Remove only unused local image IDs from your own manifest when finished.
+
+The manual read-only workflow is restricted to `main` and calls full regression before packaging. It neither publishes nor deploys. GitHub dispatch requires the workflow to land on the default branch first. A locally verified package is not evidence of a successful hosted dispatch.
+
 ## Historical M0–M2 delivery record
 
 Scope: local development, one operator and one listener, synthetic assets only. Legacy baseline: `main@e57d125`. This is an engineering preview, not approval to replace a running installation. [Local setup](../README.md) · [Plan](../GO_REACT_REBUILD_PLAN.md) · [GitHub handoff](github.md)
