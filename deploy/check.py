@@ -105,11 +105,24 @@ user.call(fav, {}, "PUT", 404)
 admin.call("/me/library", expect=403)
 assert not user.call("/search?ids=" + song)
 assert admin.call(path, {})["url"]
+assert not user.call("/search?artist=" + artist["id"])
+artist_path = "/me/favorites/artist/" + artist["id"]
+user.call(artist_path, {}, "PUT", 404)
 admin.call("/admin/songs/" + song + "/publish", {}, expect=204)
 assert user.call("/search?q=" + name[-8:])[0]["id"] == song
 assert [row["id"] for row in user.call("/search?ids=" + song)] == [song]
 admin.call("/admin/songs/" + song + "/publish", {}, expect=409)
 user.call("/songs/" + song + "/download-grants", {}, expect=404)
+assert user.call("/search?artist=" + artist["id"])[0]["albumId"] == album["id"]
+assert user.call("/search?album=" + album["id"])[0]["artistId"] == artist["id"]
+assert not user.call("/search?field=video&artist=" + artist["id"])
+user.call("/search?field=bad", expect=400)
+for _ in range(2):
+    user.call(artist_path, {}, "PUT", 204)
+assert [a["id"] for a in user.call("/me/library")["artists"]].count(artist["id"]) == 1
+assert user.call("/search?ids=" + song)[0]["artistFollowed"]
+user.call(artist_path, method="DELETE", expect=204)
+assert not user.call("/search?ids=" + song)[0]["artistFollowed"]
 grant = user.call(path, {})
 with urlopen(Request(grant["url"], headers={"Range": "bytes=0-3"})) as res:
     assert res.status == 206 and res.read() == b"RIFF"
@@ -126,7 +139,23 @@ playlist = {"name": name, "ids": [song, song], "version": 0, "public": False}
 user.call(endpoint, playlist, "PUT", 204)
 user.call(endpoint, playlist, "PUT", 409)
 second = Site("listener", "second")
+assert (
+    user.call("/search?ids=" + song)[0]["liked"]
+    and not second.call("/search?ids=" + song)[0]["liked"]
+)
+pl_fav = "/me/favorites/playlist/" + pl
+user.call(pl_fav, {}, "PUT", 204)
+assert next(p for p in user.call("/me/library")["playlists"] if p["id"] == pl)["liked"]
+user.call(pl_fav, method="DELETE", expect=204)
+assert not next(p for p in user.call("/me/library")["playlists"] if p["id"] == pl)[
+    "liked"
+]
 assert not any(p["id"] == pl for p in second.call("/me/library")["playlists"])
+start = "/me/starts/" + uuid.uuid4().hex
+for _ in range(2):
+    user.call(start, dict(kind="playlist", target=pl), "PUT", 204)
+second.call(start, dict(kind="playlist", target=pl), "PUT", 404)
+user.call(start, dict(kind="video", target=song), "PUT", 404)
 second.call(endpoint, dict(playlist, version=1), "PUT", 409)
 second.call("/me/favorites/playlist/" + pl, {}, "PUT", 404)
 second.call(endpoint + "?version=1", method="DELETE", expect=409)
@@ -138,12 +167,18 @@ user.call(endpoint, dict(playlist, version=1, ids=[song]), "PUT", 204)
 user.call(endpoint + "?version=1", method="DELETE", expect=409)
 user.call(endpoint + "?version=2", method="DELETE", expect=204)
 event = "/me/listens/" + uuid.uuid4().hex
+report_start = time.time()
 for ms in [12000, 12000, 1000]:
     user.call(event, {"song": song, "elapsedMs": ms}, "PUT", 204)
 snapshot = user.call("/me/library")
 assert snapshot["recent"][0] == song and snapshot["favorites"].count(song) == 1
-assert snapshot["todayMs"] >= 12000 and song not in snapshot["releases"]
+assert snapshot["topArtists"]
+# The first report can span midnight, so only require the portion inside today.
+assert song not in snapshot["releases"]
+if report_start % 86400 >= 12 and report_start // 86400 == time.time() // 86400:
+    assert snapshot["todayMs"] >= 12000
 user.call(fav, method="DELETE", expect=204)
+assert not user.call("/search?ids=" + song)[0]["liked"]
 old = user.call("/me/queue")
 q = dict(old, ids=[song, song], current=1)
 saved = user.call("/me/queue", q, "PUT")
@@ -186,15 +221,91 @@ assert any(
     t["text"] == name and t["reply"] == "Thanks"
     for t in user.call("/me/community")["feedback"]
 )
+term = uuid.uuid4().hex
+action("blockTerm", [term], name)
+try:
+    user.call(comment_path, dict(text=name, parent=""), expect=404)
+finally:
+    action("removeTerm", [term])
+now = int(time.time())
+placement = "/admin/placements/" + song
+schedule = dict(label=name, start=now - 60, end=now + 300, priority=1)
+auditor.call(placement, schedule, "PUT", 403)
+admin.call(placement, dict(schedule, end=now - 120), "PUT", 400)
+admin.call(placement, dict(schedule, start=now + 100), "PUT", 204)
+assert not any(item["id"] == song for item in user.call("/me/placements"))
+admin.call(placement, schedule, "PUT", 204)
+assert any(item["id"] == song for item in user.call("/me/placements"))
+for section in [
+    "Placements",
+    "Filters",
+    "Artists",
+    "Albums",
+    "Daily plays",
+    "Top tracks",
+]:
+    assert "rows" in admin.call(
+        "/admin/operations?section=" + section.replace(" ", "+") + "&page=1"
+    )
+category = uuid.uuid4().hex
+curated = uuid.uuid4().hex
+curator = "/admin/collections/" + curated
+action("addTag", [category], name)
+assert admin.call("/admin/operations?section=Categories&page=1")["total"] > 0
+pick = dict(name=name, public=True, ids=[song], version=0, category=category)
+auditor.call(curator, pick, "PUT", 403)
+user.call(curator, pick, "PUT", 403)
+admin.call(curator, pick, "PUT", 204)
+admin.call(curator, pick, "PUT", 409)
+assert any(
+    p["id"] == curated and p["label"] == name and not p["mine"]
+    for p in user.call("/me/library")["playlists"]
+)
+assert any(p["id"] == curated and p["mine"] for p in admin.call("/admin/collections"))
+action("removeCategory", [category], expect=409)
+admin.call(curator, dict(pick, version=1, public=False), "PUT", 204)
+assert not any(p["id"] == curated for p in user.call("/me/library")["playlists"])
 action("hide", [comment["id"]])
 assert all(x["id"] != comment["id"] for x in user.call(comment_path))
 action("restore", [comment["id"]])
 action("unpublish", [song, "f" * 32], expect=409)
 assert user.call(path, {})["url"]
+other = admin.call("/admin/albums", dict(name="Other", artistId=artist["id"]))
+action("moveTrack", [song], other["id"], 409)
+action("retire", [song], expect=409)
+preserved = uuid.uuid4().hex
+edit = "/me/playlists/" + preserved
+user.call(edit, playlist, "PUT", 204)
 action("unpublish", [song])
+projected = next(
+    p for p in user.call("/me/library")["playlists"] if p["id"] == preserved
+)
+assert projected["version"] == 2 and not projected["ids"]
+user.call(edit, dict(playlist, version=2), "PUT", 409)
+renamed = dict(playlist, version=2, name=name + " edited", ids=[])
+user.call(edit, renamed, "PUT", 204)
+action("retire", [song])
+action("publish", [song], expect=409)
+action("recover", [song])
+action("moveTrack", [song], other["id"])
+assert not any(item["id"] == song for item in user.call("/me/placements"))
+action("removePlacement", [song])
 user.call(path, {}, expect=404)
 assert not user.call("/search?ids=" + song)
 action("publish", [song])
+user.call(edit, dict(renamed, version=3), "PUT", 409)
+restored = next(
+    p for p in user.call("/me/library")["playlists"] if p["id"] == preserved
+)
+assert (
+    restored["version"] == 4
+    and restored["ids"] == [song, song]
+    and restored["name"] == renamed["name"]
+)
+user.call(edit + "?version=4", method="DELETE", expect=204)
+assert user.call("/search?ids=" + song)[0]["albumId"] == other["id"]
+for section in ["Videos", "Category+mix", "Open+feedback", "Replied+feedback"]:
+    assert "total" in admin.call("/admin/operations?section=" + section + "&page=1")
 assert user.call(path, {})["url"]
 assert any(
     x["title"] == "publish"
@@ -211,6 +322,8 @@ try:
             204,
         )
     peer = profiles[1]["id"]
+    action("renameListener", [peer], "Southern")
+    assert second.call("/me/community")["me"]["alias"] == "Southern"
     me = profiles[0]["id"]
     send = "/me/conversations/" + peer
     receive = "/me/conversations/" + me
@@ -242,6 +355,38 @@ try:
     changes = second.call("/me/changes?after=" + str(after))
     assert [item["kind"] for item in changes] == ["sent", "read", "recall"]
     assert [item["revision"] for item in changes] == list(range(after + 1, after + 4))
+    links = "/me/profiles/" + peer + "/"
+    assert user.call(links + "followers") == []
+    assert any(x["id"] == me for x in second.call(links + "followers"))
+    opts = dict(
+        alias="South",
+        bio="",
+        public=True,
+        inbox=True,
+        showFollowers=True,
+        showFollowing=False,
+        showPlaylists=True,
+    )
+    second.call("/me/profile", opts, "PUT", 204)
+    assert any(x["id"] == me for x in user.call(links + "followers"))
+    shared = uuid.uuid4().hex
+    resource = "/me/playlists/" + shared
+    second.call(resource, playlist, "PUT", 204)
+    try:
+        assert not any(x["id"] == shared for x in user.call(links + "playlists"))
+        second.call(resource, dict(playlist, version=1, public=True), "PUT", 204)
+        assert any(x["id"] == shared for x in user.call(links + "playlists"))
+        second.call("/me/profile", dict(opts, public=False, inbox=False), "PUT", 204)
+        assert not user.call(links + "followers") and not user.call(links + "playlists")
+        assert not second.call("/me/community")["me"]["showFollowers"]
+        action("renameListener", [peer], "Southern", 409)
+    finally:
+        version = next(
+            x["version"]
+            for x in second.call("/me/library")["playlists"]
+            if x["id"] == shared
+        )
+        second.call(resource + "?version=" + str(version), method="DELETE", expect=204)
     user.call("/me/follows/" + peer, method="DELETE", expect=204)
 finally:
     for client, profile in zip(pair, profiles):

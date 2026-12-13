@@ -181,6 +181,42 @@
   object-fit: cover;
   border-radius: 14px;
 }
+.shelves {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  padding: 10px 0 18px;
+}
+.shelves a {
+  flex: 0 0 clamp(132px, 17vw, 200px);
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+  align-content: start;
+}
+.shelves img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 16px;
+}
+.credits {
+  justify-content: center;
+}
+.credit-link,
+.credits a {
+  color: var(--accent);
+  border-radius: 22px;
+  min-height: 44px;
+  padding: 8px 16px;
+  background: var(--panel);
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.collection > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .collection h1 {
   margin: 12px 0;
 }
@@ -212,6 +248,12 @@
 .bar :is(input:not([type="checkbox"]), select) {
   width: min(310px, 100%);
   min-width: 0;
+}
+.bar label:has(input[type="checkbox"]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
 }
 .bar input[type="checkbox"] {
   width: auto;

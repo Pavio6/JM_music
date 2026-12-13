@@ -11,18 +11,39 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for MediaStartKind.
+const (
+	MediaStartKindPlaylist MediaStartKind = "playlist"
+	MediaStartKindVideo    MediaStartKind = "video"
+)
+
 // Defines values for OperationInputAction.
 const (
-	Disable   OperationInputAction = "disable"
-	Enable    OperationInputAction = "enable"
-	Hide      OperationInputAction = "hide"
-	Publish   OperationInputAction = "publish"
-	Rename    OperationInputAction = "rename"
-	Reply     OperationInputAction = "reply"
-	Restore   OperationInputAction = "restore"
-	Retry     OperationInputAction = "retry"
-	Revoke    OperationInputAction = "revoke"
-	Unpublish OperationInputAction = "unpublish"
+	AddGenre        OperationInputAction = "addGenre"
+	AddRegion       OperationInputAction = "addRegion"
+	AddTag          OperationInputAction = "addTag"
+	BlockTerm       OperationInputAction = "blockTerm"
+	Disable         OperationInputAction = "disable"
+	Enable          OperationInputAction = "enable"
+	Hide            OperationInputAction = "hide"
+	HideVideo       OperationInputAction = "hideVideo"
+	MoveTrack       OperationInputAction = "moveTrack"
+	Publish         OperationInputAction = "publish"
+	Recover         OperationInputAction = "recover"
+	RemoveCategory  OperationInputAction = "removeCategory"
+	RemovePlacement OperationInputAction = "removePlacement"
+	RemoveTerm      OperationInputAction = "removeTerm"
+	Rename          OperationInputAction = "rename"
+	RenameAlbum     OperationInputAction = "renameAlbum"
+	RenameArtist    OperationInputAction = "renameArtist"
+	RenameListener  OperationInputAction = "renameListener"
+	Reply           OperationInputAction = "reply"
+	Restore         OperationInputAction = "restore"
+	Retire          OperationInputAction = "retire"
+	Retry           OperationInputAction = "retry"
+	Revoke          OperationInputAction = "revoke"
+	ShowVideo       OperationInputAction = "showVideo"
+	Unpublish       OperationInputAction = "unpublish"
 )
 
 // Defines values for QueueMode.
@@ -34,10 +55,26 @@ const (
 
 // Defines values for UploadRequestKind.
 const (
-	Audio  UploadRequestKind = "audio"
-	Cover  UploadRequestKind = "cover"
-	Lyrics UploadRequestKind = "lyrics"
-	Video  UploadRequestKind = "video"
+	UploadRequestKindAudio  UploadRequestKind = "audio"
+	UploadRequestKindCover  UploadRequestKind = "cover"
+	UploadRequestKindLyrics UploadRequestKind = "lyrics"
+	UploadRequestKindVideo  UploadRequestKind = "video"
+)
+
+// Defines values for ProfileLinksParamsSection.
+const (
+	Followers ProfileLinksParamsSection = "followers"
+	Following ProfileLinksParamsSection = "following"
+	Playlists ProfileLinksParamsSection = "playlists"
+)
+
+// Defines values for SearchParamsField.
+const (
+	Album  SearchParamsField = "album"
+	All    SearchParamsField = "all"
+	Artist SearchParamsField = "artist"
+	Track  SearchParamsField = "track"
+	Video  SearchParamsField = "video"
 )
 
 // Comment defines model for Comment.
@@ -103,16 +140,18 @@ type InboxEvent struct {
 
 // Library defines model for Library.
 type Library struct {
-	AsOf      string     `json:"asOf"`
-	Favorites []string   `json:"favorites"`
-	Hot       []string   `json:"hot"`
-	Playlists []Playlist `json:"playlists"`
-	Recent    []string   `json:"recent"`
-	Releases  []string   `json:"releases"`
-	Rising    []string   `json:"rising"`
-	Saved     []string   `json:"saved"`
-	TodayMs   int64      `json:"todayMs"`
-	Top       []string   `json:"top"`
+	Artists    []Option   `json:"artists"`
+	AsOf       string     `json:"asOf"`
+	Favorites  []string   `json:"favorites"`
+	Hot        []string   `json:"hot"`
+	Playlists  []Playlist `json:"playlists"`
+	Recent     []string   `json:"recent"`
+	Releases   []string   `json:"releases"`
+	Rising     []string   `json:"rising"`
+	Saved      []string   `json:"saved"`
+	TodayMs    int64      `json:"todayMs"`
+	Top        []string   `json:"top"`
+	TopArtists []Option   `json:"topArtists"`
 }
 
 // ListenInput defines model for ListenInput.
@@ -120,6 +159,15 @@ type ListenInput struct {
 	ElapsedMs int    `json:"elapsedMs"`
 	Song      string `json:"song"`
 }
+
+// MediaStart defines model for MediaStart.
+type MediaStart struct {
+	Kind   MediaStartKind `json:"kind"`
+	Target string         `json:"target"`
+}
+
+// MediaStartKind defines model for MediaStart.Kind.
+type MediaStartKind string
 
 // Message defines model for Message.
 type Message struct {
@@ -186,44 +234,62 @@ type PasswordChange struct {
 	Password string `json:"password"`
 }
 
+// Placement defines model for Placement.
+type Placement struct {
+	End      int64  `json:"end"`
+	Label    string `json:"label"`
+	Priority int    `json:"priority"`
+	Start    int64  `json:"start"`
+}
+
 // Playlist defines model for Playlist.
 type Playlist struct {
-	Id      string   `json:"id"`
-	Ids     []string `json:"ids"`
-	Mine    bool     `json:"mine"`
-	Name    string   `json:"name"`
-	Public  bool     `json:"public"`
-	Version int      `json:"version"`
+	Category *string  `json:"category,omitempty"`
+	Id       string   `json:"id"`
+	Ids      []string `json:"ids"`
+	Label    *string  `json:"label,omitempty"`
+	Liked    bool     `json:"liked"`
+	Mine     bool     `json:"mine"`
+	Name     string   `json:"name"`
+	Public   bool     `json:"public"`
+	Version  int      `json:"version"`
 }
 
 // PlaylistInput defines model for PlaylistInput.
 type PlaylistInput struct {
-	Ids     []string `json:"ids"`
-	Name    string   `json:"name"`
-	Public  bool     `json:"public"`
-	Version int      `json:"version"`
+	Category *string  `json:"category,omitempty"`
+	Ids      []string `json:"ids"`
+	Name     string   `json:"name"`
+	Public   bool     `json:"public"`
+	Version  int      `json:"version"`
 }
 
 // Profile defines model for Profile.
 type Profile struct {
-	Alias     string `json:"alias"`
-	Avatar    bool   `json:"avatar"`
-	Bio       string `json:"bio"`
-	Follower  bool   `json:"follower"`
-	Following bool   `json:"following"`
-	Id        string `json:"id"`
-	Inbox     bool   `json:"inbox"`
-	Online    bool   `json:"online"`
-	Public    bool   `json:"public"`
-	Unread    int    `json:"unread"`
+	Alias         string `json:"alias"`
+	Avatar        bool   `json:"avatar"`
+	Bio           string `json:"bio"`
+	Follower      bool   `json:"follower"`
+	Following     bool   `json:"following"`
+	Id            string `json:"id"`
+	Inbox         bool   `json:"inbox"`
+	Online        bool   `json:"online"`
+	Public        bool   `json:"public"`
+	ShowFollowers bool   `json:"showFollowers"`
+	ShowFollowing bool   `json:"showFollowing"`
+	ShowPlaylists bool   `json:"showPlaylists"`
+	Unread        int    `json:"unread"`
 }
 
 // ProfileInput defines model for ProfileInput.
 type ProfileInput struct {
-	Alias  string `json:"alias"`
-	Bio    string `json:"bio"`
-	Inbox  bool   `json:"inbox"`
-	Public bool   `json:"public"`
+	Alias         string `json:"alias"`
+	Bio           string `json:"bio"`
+	Inbox         bool   `json:"inbox"`
+	Public        bool   `json:"public"`
+	ShowFollowers bool   `json:"showFollowers"`
+	ShowFollowing bool   `json:"showFollowing"`
+	ShowPlaylists bool   `json:"showPlaylists"`
 }
 
 // Queue defines model for Queue.
@@ -255,15 +321,19 @@ type Session struct {
 
 // Song defines model for Song.
 type Song struct {
-	Album        string `json:"album"`
-	Artist       string `json:"artist"`
-	Cover        string `json:"cover"`
-	Downloadable bool   `json:"downloadable"`
-	DurationMs   int    `json:"durationMs"`
-	Id           string `json:"id"`
-	Name         string `json:"name"`
-	Status       string `json:"status"`
-	Video        bool   `json:"video"`
+	Album          string `json:"album"`
+	AlbumId        string `json:"albumId"`
+	Artist         string `json:"artist"`
+	ArtistFollowed bool   `json:"artistFollowed"`
+	ArtistId       string `json:"artistId"`
+	Cover          string `json:"cover"`
+	Downloadable   bool   `json:"downloadable"`
+	DurationMs     int    `json:"durationMs"`
+	Id             string `json:"id"`
+	Liked          bool   `json:"liked"`
+	Name           string `json:"name"`
+	Status         string `json:"status"`
+	Video          bool   `json:"video"`
 }
 
 // Status defines model for Status.
@@ -329,13 +399,22 @@ type DeletePlaylistParams struct {
 	Version int `form:"version" json:"version"`
 }
 
+// ProfileLinksParamsSection defines parameters for ProfileLinks.
+type ProfileLinksParamsSection string
+
 // SearchParams defines parameters for Search.
 type SearchParams struct {
-	Q *string `form:"q,omitempty" json:"q,omitempty"`
+	Q      *string            `form:"q,omitempty" json:"q,omitempty"`
+	Field  *SearchParamsField `form:"field,omitempty" json:"field,omitempty"`
+	Artist *string            `form:"artist,omitempty" json:"artist,omitempty"`
+	Album  *string            `form:"album,omitempty" json:"album,omitempty"`
 
 	// Ids Comma-separated queue IDs
 	Ids *string `form:"ids,omitempty" json:"ids,omitempty"`
 }
+
+// SearchParamsField defines parameters for Search.
+type SearchParamsField string
 
 // AdminActionJSONRequestBody defines body for AdminAction for application/json ContentType.
 type AdminActionJSONRequestBody = OperationInput
@@ -345,6 +424,12 @@ type AddAlbumJSONRequestBody = NewAlbum
 
 // AddArtistJSONRequestBody defines body for AddArtist for application/json ContentType.
 type AddArtistJSONRequestBody = Name
+
+// CurateJSONRequestBody defines body for Curate for application/json ContentType.
+type CurateJSONRequestBody = PlaylistInput
+
+// ScheduleJSONRequestBody defines body for Schedule for application/json ContentType.
+type ScheduleJSONRequestBody = Placement
 
 // AdminLoginJSONRequestBody defines body for AdminLogin for application/json ContentType.
 type AdminLoginJSONRequestBody = Credentials
@@ -376,6 +461,9 @@ type SaveProfileJSONRequestBody = ProfileInput
 // SaveQueueJSONRequestBody defines body for SaveQueue for application/json ContentType.
 type SaveQueueJSONRequestBody = Queue
 
+// StartMediaJSONRequestBody defines body for StartMedia for application/json ContentType.
+type StartMediaJSONRequestBody = MediaStart
+
 // RegisterJSONRequestBody defines body for Register for application/json ContentType.
 type RegisterJSONRequestBody = Registration
 
@@ -403,8 +491,17 @@ type ServerInterface interface {
 	// (POST /admin/artists)
 	AddArtist(c *gin.Context)
 
+	// (GET /admin/collections)
+	Collections(c *gin.Context)
+
+	// (PUT /admin/collections/{id})
+	Curate(c *gin.Context, id string)
+
 	// (GET /admin/operations)
 	Operations(c *gin.Context, params OperationsParams)
+
+	// (PUT /admin/placements/{id})
+	Schedule(c *gin.Context, id string)
 
 	// (POST /admin/sessions)
 	AdminLogin(c *gin.Context)
@@ -499,6 +596,9 @@ type ServerInterface interface {
 	// (GET /me/pictures/{id})
 	Picture(c *gin.Context, id string)
 
+	// (GET /me/placements)
+	Placements(c *gin.Context)
+
 	// (DELETE /me/playlists/{id})
 	DeletePlaylist(c *gin.Context, id string, params DeletePlaylistParams)
 
@@ -508,11 +608,17 @@ type ServerInterface interface {
 	// (PUT /me/profile)
 	SaveProfile(c *gin.Context)
 
+	// (GET /me/profiles/{id}/{section})
+	ProfileLinks(c *gin.Context, id string, section ProfileLinksParamsSection)
+
 	// (GET /me/queue)
 	Queue(c *gin.Context)
 
 	// (PUT /me/queue)
 	SaveQueue(c *gin.Context)
+
+	// (PUT /me/starts/{id})
+	StartMedia(c *gin.Context, id string)
 
 	// (POST /registration-challenges)
 	Challenge(c *gin.Context)
@@ -639,6 +745,43 @@ func (siw *ServerInterfaceWrapper) AddArtist(c *gin.Context) {
 	siw.Handler.AddArtist(c)
 }
 
+// Collections operation middleware
+func (siw *ServerInterfaceWrapper) Collections(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Collections(c)
+}
+
+// Curate operation middleware
+func (siw *ServerInterfaceWrapper) Curate(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Curate(c, id)
+}
+
 // Operations operation middleware
 func (siw *ServerInterfaceWrapper) Operations(c *gin.Context) {
 
@@ -685,6 +828,30 @@ func (siw *ServerInterfaceWrapper) Operations(c *gin.Context) {
 	}
 
 	siw.Handler.Operations(c, params)
+}
+
+// Schedule operation middleware
+func (siw *ServerInterfaceWrapper) Schedule(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Schedule(c, id)
 }
 
 // AdminLogin operation middleware
@@ -1379,6 +1546,19 @@ func (siw *ServerInterfaceWrapper) Picture(c *gin.Context) {
 	siw.Handler.Picture(c, id)
 }
 
+// Placements operation middleware
+func (siw *ServerInterfaceWrapper) Placements(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Placements(c)
+}
+
 // DeletePlaylist operation middleware
 func (siw *ServerInterfaceWrapper) DeletePlaylist(c *gin.Context) {
 
@@ -1458,6 +1638,39 @@ func (siw *ServerInterfaceWrapper) SaveProfile(c *gin.Context) {
 	siw.Handler.SaveProfile(c)
 }
 
+// ProfileLinks operation middleware
+func (siw *ServerInterfaceWrapper) ProfileLinks(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "section" -------------
+	var section ProfileLinksParamsSection
+
+	err = runtime.BindStyledParameterWithOptions("simple", "section", c.Param("section"), &section, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter section: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ProfileLinks(c, id, section)
+}
+
 // Queue operation middleware
 func (siw *ServerInterfaceWrapper) Queue(c *gin.Context) {
 
@@ -1482,6 +1695,30 @@ func (siw *ServerInterfaceWrapper) SaveQueue(c *gin.Context) {
 	}
 
 	siw.Handler.SaveQueue(c)
+}
+
+// StartMedia operation middleware
+func (siw *ServerInterfaceWrapper) StartMedia(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.StartMedia(c, id)
 }
 
 // Challenge operation middleware
@@ -1523,6 +1760,30 @@ func (siw *ServerInterfaceWrapper) Search(c *gin.Context) {
 	err = runtime.BindQueryParameter("form", true, false, "q", c.Request.URL.Query(), &params.Q)
 	if err != nil {
 		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter q: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "field" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "field", c.Request.URL.Query(), &params.Field)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter field: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "artist" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "artist", c.Request.URL.Query(), &params.Artist)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter artist: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "album" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "album", c.Request.URL.Query(), &params.Album)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter album: %w", err), http.StatusBadRequest)
 		return
 	}
 
@@ -1722,7 +1983,10 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/admin/albums", wrapper.AddAlbum)
 	router.GET(options.BaseURL+"/admin/artists", wrapper.Artists)
 	router.POST(options.BaseURL+"/admin/artists", wrapper.AddArtist)
+	router.GET(options.BaseURL+"/admin/collections", wrapper.Collections)
+	router.PUT(options.BaseURL+"/admin/collections/:id", wrapper.Curate)
 	router.GET(options.BaseURL+"/admin/operations", wrapper.Operations)
+	router.PUT(options.BaseURL+"/admin/placements/:id", wrapper.Schedule)
 	router.POST(options.BaseURL+"/admin/sessions", wrapper.AdminLogin)
 	router.GET(options.BaseURL+"/admin/songs", wrapper.Studio)
 	router.POST(options.BaseURL+"/admin/songs", wrapper.Draft)
@@ -1754,11 +2018,14 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.PUT(options.BaseURL+"/me/messages/:id", wrapper.ReadMessage)
 	router.PUT(options.BaseURL+"/me/password", wrapper.ChangePassword)
 	router.GET(options.BaseURL+"/me/pictures/:id", wrapper.Picture)
+	router.GET(options.BaseURL+"/me/placements", wrapper.Placements)
 	router.DELETE(options.BaseURL+"/me/playlists/:id", wrapper.DeletePlaylist)
 	router.PUT(options.BaseURL+"/me/playlists/:id", wrapper.SavePlaylist)
 	router.PUT(options.BaseURL+"/me/profile", wrapper.SaveProfile)
+	router.GET(options.BaseURL+"/me/profiles/:id/:section", wrapper.ProfileLinks)
 	router.GET(options.BaseURL+"/me/queue", wrapper.Queue)
 	router.PUT(options.BaseURL+"/me/queue", wrapper.SaveQueue)
+	router.PUT(options.BaseURL+"/me/starts/:id", wrapper.StartMedia)
 	router.POST(options.BaseURL+"/registration-challenges", wrapper.Challenge)
 	router.POST(options.BaseURL+"/registrations", wrapper.Register)
 	router.GET(options.BaseURL+"/search", wrapper.Search)

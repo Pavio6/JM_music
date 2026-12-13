@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md) · [Milestones and evidence](docs/milestones.md) · [API](contracts/openapi.yaml) · [Rebuild plan](GO_REACT_REBUILD_PLAN.md)
 
-A local Go + React music studio and listener. This branch implements the first publishing workflow, not the full legacy feature set. Keep it on loopback; see [Security](SECURITY.md). The original Java/Vue tree is available at `e57d125`.
+A local Go + React music studio and listener. This branch includes the [M3–M5 development preview](docs/milestones.md), not an accepted replacement for the legacy product. See the [offline staging guide](docs/offline-rehearsal.md) for synthetic migration tests. Keep it on loopback; see [Security](SECURITY.md). The original Java/Vue tree is available at `e57d125`.
 
 ## Run locally
 

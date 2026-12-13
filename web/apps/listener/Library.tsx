@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { NavLink } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp, Heart, Plus, Trash2 } from "lucide-react";
 import { api, unwrap, type Song } from "@jm/api-client";
@@ -17,6 +18,20 @@ const views = {
   releases: "New 50",
 } as const;
 
+export function recordStart(kind: "video" | "playlist", target: string) {
+  const event = id();
+  // A retry must reuse the event key even when the first response was lost.
+  const send = () =>
+    unwrap(
+      api.PUT("/me/starts/{id}", {
+        params: { path: { id: event } },
+        body: { kind, target },
+      }),
+    );
+  void send()
+    .catch(send)
+    .catch(() => undefined);
+}
 export function useListening(audio: HTMLAudioElement) {
   const client = useQueryClient();
   const session = useRef<
@@ -74,6 +89,7 @@ export function useListening(audio: HTMLAudioElement) {
 }
 
 export function useLibrary() {
+  const client = useQueryClient();
   const data = useQuery({ queryKey: ["library"], queryFn: snapshot });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -96,16 +112,20 @@ export function useLibrary() {
       setBusy(false);
     }
   }
-  function favorite(kind: "playlist" | "song", id: string) {
+  // Membership belongs to the displayed item, not the latest hundred favorites.
+  function favorite(
+    kind: "playlist" | "song" | "artist",
+    id: string,
+    liked: boolean,
+  ) {
     const params = { path: { kind, id } };
-    const liked = (
-      kind === "song" ? data.data?.favorites : data.data?.saved
-    )?.includes(id);
-    return write(() =>
-      liked
-        ? unwrap(api.DELETE("/me/favorites/{kind}/{id}", { params }))
-        : unwrap(api.PUT("/me/favorites/{kind}/{id}", { params })),
-    );
+    return write(async () => {
+      if (liked)
+        await unwrap(api.DELETE("/me/favorites/{kind}/{id}", { params }));
+      else await unwrap(api.PUT("/me/favorites/{kind}/{id}", { params }));
+      if (kind !== "playlist")
+        await client.invalidateQueries({ queryKey: ["catalog"] });
+    });
   }
   function save(p: List) {
     return write(() =>
@@ -148,13 +168,13 @@ type Library = ReturnType<typeof useLibrary>;
 
 export function Like({ library, song }: { library: Library; song: Song }) {
   const { t } = useTranslation();
-  const liked = library.data.data?.favorites.includes(song.id);
+  const liked = song.liked;
   return (
     <button
       aria-pressed={!!liked}
       aria-label={t(liked ? "Unlike" : "Like")}
       disabled={library.busy || !library.data.data}
-      onClick={() => void library.favorite("song", song.id)}
+      onClick={() => void library.favorite("song", song.id, liked)}
     >
       <Heart fill={liked ? "currentColor" : "none"} />
     </button>
@@ -167,11 +187,13 @@ export function LibraryPanel({
   disabled,
 }: {
   library: Library;
-  play: (songs: Song[], index: number) => void;
+  play: (songs: Song[], index: number, playlist?: string) => void;
   disabled: boolean;
 }) {
-  const { t } = useTranslation();
-  const [tab, setTab] = useState("favorites");
+  const { t, i18n } = useTranslation();
+  const [tab, setTab] = useState(
+    () => new URLSearchParams(location.search).get("playlist") || "favorites",
+  );
   const [target, setTarget] = useState("");
   const { data, busy, save, remove, favorite } = library;
   const refresh = data.refetch;
@@ -182,18 +204,23 @@ export function LibraryPanel({
   const mine = lists.filter((p) => p.mine);
   const selected = lists.find((p) => p.id === tab);
   const dest = mine.find((p) => p.id === target) ?? mine[0];
-  const ids = selected?.ids ?? data.data?.[tab as keyof typeof views] ?? [];
+  const ids =
+    selected?.ids ??
+    (Object.hasOwn(views, tab)
+      ? data.data?.[tab as keyof typeof views]
+      : undefined) ??
+    [];
   const songs = useQuery({
-    queryKey: ["library-tracks", ids],
+    queryKey: ["catalog", "library-tracks", ids],
     enabled: ids.length > 0,
     queryFn: () =>
       unwrap(api.GET("/search", { params: { query: { ids: ids.join(",") } } })),
   });
   const byID = new Map(songs.data?.map((s) => [s.id, s]));
   const rows = ids.map((i) => byID.get(i)).filter((s): s is Song => !!s);
-  const liked = selected && data.data?.saved.includes(selected.id);
+  const liked = selected?.liked;
   function move(i: number, j: number) {
-    if (!selected) return;
+    if (!selected || rows.length !== ids.length) return;
     const order = [...ids];
     const [entry] = order.splice(i, 1);
     if (j >= 0) order.splice(j, 0, entry);
@@ -207,10 +234,30 @@ export function LibraryPanel({
         <button onClick={library.refresh}>{t("Refresh")}</button>
       </div>
       <small>
-        {t("Today (UTC)")} · {Math.floor(data.data.todayMs / 60000)} min ·{" "}
-        {t("Updated")} {new Date(data.data.asOf).toLocaleTimeString()}
+        {t("Today (UTC)")} · {Math.floor(data.data.todayMs / 60000)} {t("min")}{" "}
+        · {t("Updated")}{" "}
+        {new Date(data.data.asOf).toLocaleTimeString(i18n.language)}
       </small>
       <div className="tabs">
+        {data.data.topArtists.length > 0 && (
+          <details>
+            <summary>{t("Top artists")}</summary>
+            {data.data.topArtists.map((a, i) => (
+              <NavLink
+                key={a.id}
+                className="credit-link"
+                to={"/artists/" + a.id}
+              >
+                {i + 1} · {a.name}
+              </NavLink>
+            ))}
+          </details>
+        )}
+        {data.data.artists.map((a) => (
+          <NavLink className="credit-link" key={a.id} to={"/artists/" + a.id}>
+            {a.name}
+          </NavLink>
+        ))}
         {Object.entries(views).map(([key, label]) => (
           <button
             key={key}
@@ -235,6 +282,7 @@ export function LibraryPanel({
               name,
               public: false,
               mine: true,
+              liked: false,
               ids: [],
             })
           ) {
@@ -263,7 +311,7 @@ export function LibraryPanel({
             aria-pressed={tab === p.id}
             onClick={() => setTab(p.id)}
           >
-            {data.data?.saved.includes(p.id) ? "♥ " : ""}
+            {p.liked ? "♥ " : ""}
             {p.name} · {p.ids.length} · {t(p.public ? "Public" : "Private")}
           </button>
         ))}
@@ -313,13 +361,20 @@ export function LibraryPanel({
       )}
       <div className="bar">
         <h2>
-          {selected?.name ?? t(views[tab as keyof typeof views] ?? "Playlist")}
+          {selected?.name ??
+            t(
+              Object.hasOwn(views, tab)
+                ? views[tab as keyof typeof views]
+                : "Playlist",
+            )}
         </h2>
         {selected && (
           <button
             aria-label={t(liked ? "Unlike" : "Like")}
             disabled={busy}
-            onClick={() => void favorite("playlist", selected.id)}
+            onClick={() =>
+              void favorite("playlist", selected.id, selected.liked)
+            }
           >
             <Heart fill={liked ? "currentColor" : "none"} />
           </button>
@@ -328,7 +383,7 @@ export function LibraryPanel({
           <button
             className="primary"
             disabled={disabled}
-            onClick={() => play(rows, 0)}
+            onClick={() => play(rows, 0, selected?.id)}
           >
             {t("Play all")}
           </button>
@@ -359,7 +414,7 @@ export function LibraryPanel({
             <button
               disabled={disabled}
               className="mini-song"
-              onClick={() => play(rows, i)}
+              onClick={() => play(rows, i, selected?.id)}
             >
               <img alt="" src={song.cover} />
               <span>
@@ -372,21 +427,23 @@ export function LibraryPanel({
               <>
                 <button
                   aria-label={t("Move up")}
-                  disabled={busy || i === 0}
+                  disabled={busy || rows.length !== ids.length || i === 0}
                   onClick={() => move(i, i - 1)}
                 >
                   <ArrowUp />
                 </button>
                 <button
                   aria-label={t("Move down")}
-                  disabled={busy || i === rows.length - 1}
+                  disabled={
+                    busy || rows.length !== ids.length || i === rows.length - 1
+                  }
                   onClick={() => move(i, i + 1)}
                 >
                   <ArrowDown />
                 </button>
                 <button
                   aria-label={t("Remove")}
-                  disabled={busy}
+                  disabled={busy || rows.length !== ids.length}
                   onClick={() => move(i, -1)}
                 >
                   <Trash2 />

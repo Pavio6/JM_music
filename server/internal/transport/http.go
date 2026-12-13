@@ -250,11 +250,11 @@ func (h handler) Draft(c *gin.Context) {
 func (h handler) Publish(c *gin.Context, id string) {
 	respond(c, 204, nil, h.ops.Apply(c.Request.Context(), actor(c).ID, "publish", "", []string{id}))
 }
-func (h handler) songs(c *gin.Context, owner, q string, ids []string) {
-	rows, e := h.library.Songs(c.Request.Context(), owner, q, ids)
+func (h handler) songs(c *gin.Context, owner, q string, ids []string, f catalog.Search) {
+	rows, e := h.library.Songs(c.Request.Context(), owner, q, ids, f)
 	songs := make([]Song, len(rows))
 	for i, v := range rows {
-		songs[i] = Song{Id: v.ID, Name: v.Name, Artist: v.Artist, Album: v.Album, Cover: v.Cover, DurationMs: int(v.DurationMs), Status: v.Status, Video: v.VideoID.Valid, Downloadable: v.Downloadable}
+		songs[i] = Song{Liked: v.LikedSong.Valid, ArtistFollowed: v.FollowedArtist.Valid, Id: v.ID, Name: v.Name, Artist: v.Artist, Album: v.Album, ArtistId: v.ArtistID, AlbumId: v.AlbumID, Cover: v.Cover, DurationMs: int(v.DurationMs), Status: v.Status, Video: v.VideoID.Valid && (v.VideoVisible || owner != ""), Downloadable: v.Downloadable}
 	}
 	respond(c, 200, songs, e)
 }
@@ -271,9 +271,19 @@ func (h handler) Search(c *gin.Context, p SearchParams) {
 		}
 		ids = strings.Split(*p.Ids, ",")
 	}
-	h.songs(c, "", q, ids)
+	f := catalog.Search{Viewer: actor(c).ID}
+	if p.Field != nil {
+		f.Field = string(*p.Field)
+	}
+	if p.Artist != nil {
+		f.Artist = *p.Artist
+	}
+	if p.Album != nil {
+		f.Album = *p.Album
+	}
+	h.songs(c, "", q, ids, f)
 }
-func (h handler) Studio(c *gin.Context) { h.songs(c, actor(c).ID, "", nil) }
+func (h handler) Studio(c *gin.Context) { h.songs(c, actor(c).ID, "", nil, catalog.Search{}) }
 func (h handler) Video(c *gin.Context, id string) {
 	url, e := h.library.Video(c.Request.Context(), actor(c).ID, id)
 	respond(c, 200, Grant{Url: url, ExpiresIn: 900}, e)

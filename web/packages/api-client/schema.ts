@@ -148,6 +148,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/placements/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["Schedule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Collections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/collections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["Curate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/actions": {
         parameters: {
             query?: never;
@@ -174,6 +224,22 @@ export interface paths {
         get: operations["Artists"];
         put?: never;
         post: operations["AddArtist"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/placements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Placements"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -360,6 +426,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["Community"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/profiles/{id}/{section}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ProfileLinks"];
         put?: never;
         post?: never;
         delete?: never;
@@ -614,6 +696,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/starts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["StartMedia"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/listens/{id}": {
         parameters: {
             query?: never;
@@ -687,9 +787,17 @@ export interface components {
             detail: string;
             status: string;
         };
+        Placement: {
+            label: string;
+            /** Format: int64 */
+            start: number;
+            /** Format: int64 */
+            end: number;
+            priority: number;
+        };
         OperationInput: {
             /** @enum {string} */
-            action: "disable" | "enable" | "revoke" | "reply" | "hide" | "restore" | "retry" | "unpublish" | "publish" | "rename";
+            action: "disable" | "enable" | "revoke" | "reply" | "hide" | "restore" | "retry" | "unpublish" | "publish" | "rename" | "removePlacement" | "blockTerm" | "removeTerm" | "renameAlbum" | "renameArtist" | "addGenre" | "addRegion" | "addTag" | "removeCategory" | "moveTrack" | "retire" | "recover" | "hideVideo" | "showVideo" | "renameListener";
             ids: string[];
             text: string;
         };
@@ -731,6 +839,10 @@ export interface components {
             name: string;
             artist: string;
             album: string;
+            artistId: string;
+            albumId: string;
+            liked: boolean;
+            artistFollowed: boolean;
             cover: string;
             status: string;
             durationMs: number;
@@ -750,12 +862,18 @@ export interface components {
             bio: string;
             public: boolean;
             inbox: boolean;
+            showFollowers: boolean;
+            showFollowing: boolean;
+            showPlaylists: boolean;
         };
         Profile: {
             alias: string;
             bio: string;
             public: boolean;
             inbox: boolean;
+            showFollowers: boolean;
+            showFollowing: boolean;
+            showPlaylists: boolean;
             id: string;
             following: boolean;
             avatar: boolean;
@@ -807,18 +925,27 @@ export interface components {
             read: boolean;
         };
         PlaylistInput: {
+            category?: string;
             name: string;
             ids: string[];
             version: number;
             public: boolean;
         };
         Playlist: {
+            category?: string;
             name: string;
             ids: string[];
             version: number;
             public: boolean;
             id: string;
             mine: boolean;
+            liked: boolean;
+            label?: string;
+        };
+        MediaStart: {
+            /** @enum {string} */
+            kind: "playlist" | "video";
+            target: string;
         };
         ListenInput: {
             song: string;
@@ -826,6 +953,8 @@ export interface components {
         };
         Library: {
             playlists: components["schemas"]["Playlist"][];
+            topArtists: components["schemas"]["Option"][];
+            artists: components["schemas"]["Option"][];
             favorites: string[];
             saved: string[];
             recent: string[];
@@ -1094,6 +1223,76 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    Schedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Placement"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    Collections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owned collections */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Playlist"][];
+                };
+            };
+        };
+    };
+    Curate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaylistInput"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     AdminAction: {
         parameters: {
             query?: never;
@@ -1158,6 +1357,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Option"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    Placements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Options */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Option"][];
                 };
             };
             default: components["responses"]["Error"];
@@ -1351,6 +1571,9 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string;
+                field?: "all" | "track" | "artist" | "album" | "video";
+                artist?: string;
+                album?: string;
                 /** @description Comma-separated queue IDs */
                 ids?: string;
             };
@@ -1457,6 +1680,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Community"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    ProfileLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                section: "followers" | "following" | "playlists";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Options */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Option"][];
                 };
             };
             default: components["responses"]["Error"];
@@ -1971,6 +2218,31 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    StartMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MediaStart"];
+            };
+        };
         responses: {
             /** @description Done */
             204: {

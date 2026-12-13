@@ -29,7 +29,10 @@ test("publish, search, play across navigation and restore a paused queue", async
 }, testInfo) => {
   const title = "Orbit " + Date.now().toString().slice(-7);
   const shot = (p: Page, name: string) =>
-    p.screenshot({ path: testInfo.outputPath(`${name}.png`) });
+    p.screenshot({
+      animations: "disabled",
+      path: testInfo.outputPath(`${name}.png`),
+    });
   await signIn(page, true);
   await page
     .getByRole("textbox", { name: "Add artist" })
@@ -79,10 +82,37 @@ test("publish, search, play across navigation and restore a paused queue", async
   await page.getByRole("button", { name: "Audit", exact: true }).click();
   await expect(page.locator(".records")).toContainText("publish");
   await shot(page, "operations");
+  await page.getByRole("button", { name: "Videos", exact: true }).click();
+  const videoRow = page.locator(".records article").filter({ hasText: title });
+  page.once("dialog", (d) => d.accept());
+  await videoRow.getByRole("button", { name: "Hide video" }).click();
+  await expect(videoRow).toContainText("Hidden");
   const listener = await context.newPage();
   await signIn(listener);
-  await expect(listener.locator(".hero")).toContainText(title);
+  await expect(
+    listener.locator(".track").filter({ hasText: title }),
+  ).toBeVisible();
+  const videoVisible = () =>
+    listener.evaluate(async (q) => {
+      const r = await fetch("/api/v1/search?q=" + encodeURIComponent(q));
+      return (await r.json())[0]?.video;
+    }, title);
+  await expect.poll(videoVisible).toBe(false);
+  page.once("dialog", (d) => d.accept());
+  await videoRow.getByRole("button", { name: "Show video" }).click();
+  await expect.poll(videoVisible).toBe(true);
   await shot(listener, "home");
+  // An active editorial slot may feature an older release on the home page.
+  await listener.locator('a[href="/playlists/latest"]').click();
+  await listener.locator('a[href^="/artists/"]').first().click();
+  await expect(listener.locator(".collection h1")).toContainText("Neon Atlas");
+  await listener.getByRole("button", { name: "Follow", exact: true }).click();
+  await listener.getByRole("button", { name: "Unfollow", exact: true }).click();
+  await listener.locator('a[href^="/albums/"]').first().click();
+  await expect(listener.locator(".collection h1")).toContainText(
+    "After the Solstice",
+  );
+  await listener.locator('nav a[href="/"]').click();
   await listener.locator('a[href="/playlists/latest"]').click();
   await expect(
     listener.getByRole("button", { name: "Play all" }),
@@ -92,6 +122,7 @@ test("publish, search, play across navigation and restore a paused queue", async
   await search.fill(title);
   await search.press("Enter");
   await expect(listener).toHaveURL(/search/);
+  await listener.getByRole("button", { name: "Track", exact: true }).click();
   await listener.locator(".track").filter({ hasText: title }).click();
   const position = () =>
     listener
@@ -214,6 +245,17 @@ test("publish, search, play across navigation and restore a paused queue", async
     .click();
   await expect(liked.getByRole("button", { name: "Remove" })).toBeVisible();
   await shot(listener, "library");
+  await listener.setViewportSize({ width: 360, height: 820 });
+  await listener.getByRole("button", { name: "Theme" }).click();
+  await listener.getByRole("button", { name: "Language" }).click();
+  await expect(listener.locator("footer")).toContainText(title);
+  await expect
+    .poll(() => listener.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(360);
+  await expect(listener.getByText(/今日收听.*分钟/)).toBeVisible();
+  await shot(listener, "library-mobile-zh");
+  await listener.getByRole("button", { name: "Language" }).click();
+  await listener.setViewportSize({ width: 1440, height: 820 });
   listener.once("dialog", (d) => d.accept());
   await listener.getByRole("button", { name: "Delete playlist" }).click();
   await expect(

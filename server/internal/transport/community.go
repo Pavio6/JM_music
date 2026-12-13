@@ -2,6 +2,7 @@ package transport
 
 import (
 	"context"
+	"github.com/Pavio6/JM_music/server/internal/modules/community"
 	"github.com/Pavio6/JM_music/server/internal/modules/media"
 
 	"github.com/coder/websocket"
@@ -27,7 +28,7 @@ func (h handler) Community(c *gin.Context) {
 		return
 	}
 	for i, x := range people {
-		p := Profile{Online: x.Public && presence[i] != nil, Avatar: x.Avatar, Id: x.ID, Alias: x.Alias, Bio: x.Bio, Public: x.Public, Inbox: x.Inbox, Following: x.Following, Follower: x.Follower, Unread: x.Unread}
+		p := Profile{ShowFollowers: x.ShowFollowers, ShowFollowing: x.ShowFollowing, ShowPlaylists: x.ShowPlaylists, Online: x.Public && presence[i] != nil, Avatar: x.Avatar, Id: x.ID, Alias: x.Alias, Bio: x.Bio, Public: x.Public, Inbox: x.Inbox, Following: x.Following, Follower: x.Follower, Unread: x.Unread}
 		if i == 0 {
 			out.Me = p
 		} else {
@@ -39,10 +40,18 @@ func (h handler) Community(c *gin.Context) {
 	}
 	c.JSON(200, out)
 }
+func (h handler) ProfileLinks(c *gin.Context, id string, section ProfileLinksParamsSection) {
+	links, e := h.social.Links(c.Request.Context(), actor(c).ID, id, string(section))
+	out := make([]Option, len(links))
+	for i, x := range links {
+		out[i] = Option{Id: x.ID, Name: x.Name}
+	}
+	respond(c, 200, out, e)
+}
 func (h handler) SaveProfile(c *gin.Context) {
 	var x ProfileInput
 	if bind(c, &x) {
-		respond(c, 204, nil, h.social.Profile(c.Request.Context(), actor(c).ID, x.Alias, x.Bio, x.Public, x.Inbox))
+		respond(c, 204, nil, h.social.Profile(c.Request.Context(), actor(c).ID, community.Profile{Alias: x.Alias, Bio: x.Bio, Public: x.Public, Inbox: x.Inbox, ShowFollowers: x.ShowFollowers, ShowFollowing: x.ShowFollowing, ShowPlaylists: x.ShowPlaylists}))
 	}
 }
 func (h handler) Follow(c *gin.Context, id string) {

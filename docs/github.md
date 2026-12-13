@@ -1,10 +1,12 @@
 # GitHub handoff
 
-Repository: [Pavio6/JM_music](https://github.com/Pavio6/JM_music). The integration target is `refactor/go-react`. `main` stays on the legacy product until the migration gates are met. The legacy branch `legacy/java-vue` and tag `legacy-java-vue` point to `e57d125`.
+Repository: [Pavio6/JM_music](https://github.com/Pavio6/JM_music). The integration target is `refactor/go-react`. `main` contains the M0–M2 development preview from [PR #29](https://github.com/Pavio6/JM_music/pull/29), not a production cutover. The exception recorded in #28 does not authorize subsequent merges. The legacy branch `legacy/java-vue` and tag `legacy-java-vue` point to `e57d125`.
 
 ## Review queue
 
-Review these draft changes from top to bottom. Each branch is based on the one above it, so its diff covers just one issue. After its parent lands, retarget the child to `refactor/go-react`, check the diff and rerun CI. Never merge a child into an unmerged feature branch. Preserve parent commits when merging or restack the descendants before proceeding.
+Review the M3–M5 stack in order: #48 → #50 → #52 → #54 → #56 → #58 → #60 → #62 → #64 → #66 → #68 → #70 → #72 → #74 → the responsive regression change for #75. See the [coverage record](milestones.md). Each branch is based on the one above it, so its diff covers just one issue. After its parent lands, retarget the child to `refactor/go-react`, check the diff and rerun CI. Never merge a child into an unmerged feature branch. Preserve parent commits when merging or restack the descendants before proceeding.
+
+## Historical M0–M2 integration (PRs #21–#27)
 
 | Issue | Branch | Review focus |
 |---|---|---|
