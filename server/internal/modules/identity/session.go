@@ -32,14 +32,9 @@ func key(role, token string) string { return "jm:v1:" + role + ":" + token }
 func (s Service) Login(ctx context.Context, role, name, password, ip string) (string, Session, error) {
 	var user Session
 	var hash []byte
-	rate := "jm:login:" + role + ":" + ip
-	// Increment and expiry must be atomic so interrupted requests cannot lock out a site indefinitely.
-	n, err := s.Cache.Eval(ctx, `local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],60) end; return n`, []string{rate}).Int64()
+	err := s.Limit(ctx, "login:"+role+":"+ip, 20)
 	if err != nil {
 		return "", user, err
-	}
-	if n > 20 {
-		return "", user, platform.ErrLimited
 	}
 	err = s.DB.QueryRowContext(ctx, "SELECT id,name,role,password_hash,session_epoch,read_only FROM accounts WHERE role=? AND name=? AND enabled=1", role, name).Scan(&user.ID, &user.Name, &user.Role, &hash, &user.Epoch, &user.ReadOnly)
 	if errors.Is(err, sql.ErrNoRows) {

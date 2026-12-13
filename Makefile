@@ -29,6 +29,7 @@ test:
 check: test build
 smoke: sample
 	@set -a; source .env; set +a; python3 deploy/check.py
+	@set -a; source .env; set +a; cd server && JM_LOCAL_TEST=1 go test -count=1 ./internal/modules/identity
 e2e: sample
 	@source .env; export ADMIN_PASSWORD LISTENER_PASSWORD SECOND_PASSWORD; cd web && pnpm e2e
 tools:

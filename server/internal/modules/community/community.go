@@ -36,6 +36,7 @@ func applied(r sql.Result, e error) error {
 func duplicate(e error) bool { var db *mysql.MySQLError; return errors.As(e, &db) && db.Number == 1062 }
 
 type Profile struct {
+	Avatar                             bool
 	ID, Alias, Bio                     string
 	Public, Inbox, Following, Follower bool
 	Unread                             int
@@ -44,7 +45,7 @@ type Ticket struct{ ID, Text, Reply string }
 
 func (s Service) Directory(ctx context.Context, user string) ([]Profile, []Ticket, error) {
 	// A previous conversation must not keep exposing a newly private profile.
-	rows, e := s.DB.QueryContext(ctx, `SELECT a.id,IF(a.discoverable OR a.id=?,a.alias,''),IF(a.discoverable OR a.id=?,a.bio,''),a.discoverable,a.inbox,
+	rows, e := s.DB.QueryContext(ctx, `SELECT a.id,IF(a.discoverable OR a.id=?,a.alias,''),IF(a.discoverable OR a.id=?,a.bio,''),a.discoverable,a.inbox,a.avatar_key IS NOT NULL,
  EXISTS(SELECT 1 FROM follows WHERE actor=? AND target=a.id),EXISTS(SELECT 1 FROM follows WHERE actor=a.id AND target=?),
  (SELECT COUNT(*) FROM messages WHERE recipient=? AND sender=a.id AND NOT seen AND NOT recalled AND NOT recipient_deleted) AS unread
  FROM accounts a WHERE a.role='listener' AND a.enabled AND (a.id=? OR a.discoverable OR EXISTS(SELECT 1 FROM messages WHERE (sender=? AND recipient=a.id AND NOT sender_deleted) OR (recipient=? AND sender=a.id AND NOT recipient_deleted)))
@@ -56,10 +57,11 @@ func (s Service) Directory(ctx context.Context, user string) ([]Profile, []Ticke
 	var people []Profile
 	for rows.Next() {
 		var p Profile
-		if e = rows.Scan(&p.ID, &p.Alias, &p.Bio, &p.Public, &p.Inbox, &p.Following, &p.Follower, &p.Unread); e != nil {
+		if e = rows.Scan(&p.ID, &p.Alias, &p.Bio, &p.Public, &p.Inbox, &p.Avatar, &p.Following, &p.Follower, &p.Unread); e != nil {
 			return nil, nil, e
 		}
 		if !p.Public && p.ID != user {
+			p.Avatar = false
 			p.Inbox = false
 			p.Following = false
 			p.Follower = false

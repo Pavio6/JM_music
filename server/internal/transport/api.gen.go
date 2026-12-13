@@ -173,6 +173,12 @@ type Option struct {
 	Name string `json:"name"`
 }
 
+// PasswordChange defines model for PasswordChange.
+type PasswordChange struct {
+	Current  string `json:"current"`
+	Password string `json:"password"`
+}
+
 // Playlist defines model for Playlist.
 type Playlist struct {
 	Id      string   `json:"id"`
@@ -194,6 +200,7 @@ type PlaylistInput struct {
 // Profile defines model for Profile.
 type Profile struct {
 	Alias     string `json:"alias"`
+	Avatar    bool   `json:"avatar"`
 	Bio       string `json:"bio"`
 	Follower  bool   `json:"follower"`
 	Following bool   `json:"following"`
@@ -221,6 +228,14 @@ type Queue struct {
 
 // QueueMode defines model for Queue.Mode.
 type QueueMode string
+
+// Registration defines model for Registration.
+type Registration struct {
+	Answer    string `json:"answer"`
+	Challenge string `json:"challenge"`
+	Name      string `json:"name"`
+	Password  string `json:"password"`
+}
 
 // Session defines model for Session.
 type Session struct {
@@ -336,6 +351,9 @@ type SaveFeedbackJSONRequestBody = TextInput
 // RecordListenJSONRequestBody defines body for RecordListen for application/json ContentType.
 type RecordListenJSONRequestBody = ListenInput
 
+// ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
+type ChangePasswordJSONRequestBody = PasswordChange
+
 // SavePlaylistJSONRequestBody defines body for SavePlaylist for application/json ContentType.
 type SavePlaylistJSONRequestBody = PlaylistInput
 
@@ -344,6 +362,9 @@ type SaveProfileJSONRequestBody = ProfileInput
 
 // SaveQueueJSONRequestBody defines body for SaveQueue for application/json ContentType.
 type SaveQueueJSONRequestBody = Queue
+
+// RegisterJSONRequestBody defines body for Register for application/json ContentType.
+type RegisterJSONRequestBody = Registration
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = Credentials
@@ -389,6 +410,12 @@ type ServerInterface interface {
 
 	// (GET /me)
 	Me(c *gin.Context)
+
+	// (PUT /me/avatar)
+	SetAvatar(c *gin.Context)
+
+	// (GET /me/avatars/{id})
+	Avatar(c *gin.Context, id string)
 
 	// (GET /me/comments/{id})
 	Comments(c *gin.Context, id string, params CommentsParams)
@@ -447,6 +474,9 @@ type ServerInterface interface {
 	// (PUT /me/messages/{id})
 	ReadMessage(c *gin.Context, id string)
 
+	// (PUT /me/password)
+	ChangePassword(c *gin.Context)
+
 	// (DELETE /me/playlists/{id})
 	DeletePlaylist(c *gin.Context, id string, params DeletePlaylistParams)
 
@@ -461,6 +491,12 @@ type ServerInterface interface {
 
 	// (PUT /me/queue)
 	SaveQueue(c *gin.Context)
+
+	// (POST /registration-challenges)
+	Challenge(c *gin.Context)
+
+	// (POST /registrations)
+	Register(c *gin.Context)
 
 	// (GET /search)
 	Search(c *gin.Context, params SearchParams)
@@ -716,6 +752,43 @@ func (siw *ServerInterfaceWrapper) Me(c *gin.Context) {
 	}
 
 	siw.Handler.Me(c)
+}
+
+// SetAvatar operation middleware
+func (siw *ServerInterfaceWrapper) SetAvatar(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SetAvatar(c)
+}
+
+// Avatar operation middleware
+func (siw *ServerInterfaceWrapper) Avatar(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Avatar(c, id)
 }
 
 // Comments operation middleware
@@ -1181,6 +1254,19 @@ func (siw *ServerInterfaceWrapper) ReadMessage(c *gin.Context) {
 	siw.Handler.ReadMessage(c, id)
 }
 
+// ChangePassword operation middleware
+func (siw *ServerInterfaceWrapper) ChangePassword(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ChangePassword(c)
+}
+
 // DeletePlaylist operation middleware
 func (siw *ServerInterfaceWrapper) DeletePlaylist(c *gin.Context) {
 
@@ -1284,6 +1370,32 @@ func (siw *ServerInterfaceWrapper) SaveQueue(c *gin.Context) {
 	}
 
 	siw.Handler.SaveQueue(c)
+}
+
+// Challenge operation middleware
+func (siw *ServerInterfaceWrapper) Challenge(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Challenge(c)
+}
+
+// Register operation middleware
+func (siw *ServerInterfaceWrapper) Register(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Register(c)
 }
 
 // Search operation middleware
@@ -1505,6 +1617,8 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/admin/songs/:id/publish", wrapper.Publish)
 	router.DELETE(options.BaseURL+"/me", wrapper.Logout)
 	router.GET(options.BaseURL+"/me", wrapper.Me)
+	router.PUT(options.BaseURL+"/me/avatar", wrapper.SetAvatar)
+	router.GET(options.BaseURL+"/me/avatars/:id", wrapper.Avatar)
 	router.GET(options.BaseURL+"/me/comments/:id", wrapper.Comments)
 	router.POST(options.BaseURL+"/me/comments/:id", wrapper.Comment)
 	router.GET(options.BaseURL+"/me/community", wrapper.Community)
@@ -1524,11 +1638,14 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.PUT(options.BaseURL+"/me/listens/:id", wrapper.RecordListen)
 	router.DELETE(options.BaseURL+"/me/messages/:id", wrapper.RecallMessage)
 	router.PUT(options.BaseURL+"/me/messages/:id", wrapper.ReadMessage)
+	router.PUT(options.BaseURL+"/me/password", wrapper.ChangePassword)
 	router.DELETE(options.BaseURL+"/me/playlists/:id", wrapper.DeletePlaylist)
 	router.PUT(options.BaseURL+"/me/playlists/:id", wrapper.SavePlaylist)
 	router.PUT(options.BaseURL+"/me/profile", wrapper.SaveProfile)
 	router.GET(options.BaseURL+"/me/queue", wrapper.Queue)
 	router.PUT(options.BaseURL+"/me/queue", wrapper.SaveQueue)
+	router.POST(options.BaseURL+"/registration-challenges", wrapper.Challenge)
+	router.POST(options.BaseURL+"/registrations", wrapper.Register)
 	router.GET(options.BaseURL+"/search", wrapper.Search)
 	router.POST(options.BaseURL+"/sessions", wrapper.Login)
 	router.POST(options.BaseURL+"/songs/:id/download-grants", wrapper.Download)

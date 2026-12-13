@@ -11,6 +11,40 @@ paths:
       responses: &session
         '200': {description: Authenticated, content: {application/json: {schema: {$ref: '#/components/schemas/Session'}}}}
         default: {$ref: '#/components/responses/Error'}
+  /registration-challenges:
+    post:
+      operationId: Challenge
+      responses:
+        '200': {description: Single-use registration challenge, content: {application/json: {schema: {$ref: '#/components/schemas/Ticket'}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /registrations:
+    post:
+      operationId: Register
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Registration'}}}
+      responses: &completed {'204': {description: Completed}, default: {$ref: '#/components/responses/Error'}}
+  /me/password:
+    put:
+      operationId: ChangePassword
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PasswordChange'}}}
+      responses: *completed
+  /me/avatar:
+    put:
+      operationId: SetAvatar
+      requestBody: &pictureBody
+        required: true
+        content: {application/octet-stream: {schema: {type: string, format: binary}}}
+      responses: *completed
+  /me/avatars/{id}:
+    get:
+      operationId: Avatar
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      responses: &jpeg
+        '200': {description: Private picture, content: {image/jpeg: {schema: {type: string, format: binary}}}}
+        default: {$ref: '#/components/responses/Error'}
   /admin/sessions:
     post:
       <<: *login
@@ -228,6 +262,14 @@ components:
       description: Request failed
       content: {application/json: {schema: {type: object, required: [code, message, requestId], properties: {code: {type: string}, message: {type: string}, requestId: {type: string}}}}}
   schemas:
+    Registration:
+      type: object
+      required: [name, password, challenge, answer]
+      properties: {name: {type: string}, password: {type: string, format: password}, challenge: {type: string}, answer: {type: string}}
+    PasswordChange:
+      type: object
+      required: [current, password]
+      properties: {current: {type: string, format: password}, password: {type: string, format: password}}
     Credentials:
       type: object
       required: [name, password]
@@ -304,11 +346,12 @@ components:
         inbox: {type: boolean}
     Profile:
       type: object
-      required: [id, alias, bio, public, inbox, following, follower, unread]
+      required: [id, alias, bio, public, inbox, following, follower, unread, avatar]
       properties:
         <<: *profileFields
         id: {type: string}
         following: {type: boolean}
+        avatar: {type: boolean}
         follower: {type: boolean}
         unread: {type: integer}
     Feedback:
