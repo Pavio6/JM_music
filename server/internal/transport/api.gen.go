@@ -47,6 +47,26 @@ type Grant struct {
 	Url       string `json:"url"`
 }
 
+// Library defines model for Library.
+type Library struct {
+	AsOf      string     `json:"asOf"`
+	Favorites []string   `json:"favorites"`
+	Hot       []string   `json:"hot"`
+	Playlists []Playlist `json:"playlists"`
+	Recent    []string   `json:"recent"`
+	Releases  []string   `json:"releases"`
+	Rising    []string   `json:"rising"`
+	Saved     []string   `json:"saved"`
+	TodayMs   int64      `json:"todayMs"`
+	Top       []string   `json:"top"`
+}
+
+// ListenInput defines model for ListenInput.
+type ListenInput struct {
+	ElapsedMs int    `json:"elapsedMs"`
+	Song      string `json:"song"`
+}
+
 // Name defines model for Name.
 type Name struct {
 	Name string `json:"name"`
@@ -62,6 +82,24 @@ type NewAlbum struct {
 type Option struct {
 	Id   string `json:"id"`
 	Name string `json:"name"`
+}
+
+// Playlist defines model for Playlist.
+type Playlist struct {
+	Id      string   `json:"id"`
+	Ids     []string `json:"ids"`
+	Mine    bool     `json:"mine"`
+	Name    string   `json:"name"`
+	Public  bool     `json:"public"`
+	Version int      `json:"version"`
+}
+
+// PlaylistInput defines model for PlaylistInput.
+type PlaylistInput struct {
+	Ids     []string `json:"ids"`
+	Name    string   `json:"name"`
+	Public  bool     `json:"public"`
+	Version int      `json:"version"`
 }
 
 // Queue defines model for Queue.
@@ -125,6 +163,11 @@ type AlbumsParams struct {
 	Artist string `form:"artist" json:"artist"`
 }
 
+// DeletePlaylistParams defines parameters for DeletePlaylist.
+type DeletePlaylistParams struct {
+	Version int `form:"version" json:"version"`
+}
+
 // SearchParams defines parameters for Search.
 type SearchParams struct {
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
@@ -144,6 +187,12 @@ type AdminLoginJSONRequestBody = Credentials
 
 // DraftJSONRequestBody defines body for Draft for application/json ContentType.
 type DraftJSONRequestBody = DraftInput
+
+// RecordListenJSONRequestBody defines body for RecordListen for application/json ContentType.
+type RecordListenJSONRequestBody = ListenInput
+
+// SavePlaylistJSONRequestBody defines body for SavePlaylist for application/json ContentType.
+type SavePlaylistJSONRequestBody = PlaylistInput
 
 // SaveQueueJSONRequestBody defines body for SaveQueue for application/json ContentType.
 type SaveQueueJSONRequestBody = Queue
@@ -186,6 +235,24 @@ type ServerInterface interface {
 
 	// (GET /me)
 	Me(c *gin.Context)
+
+	// (DELETE /me/favorites/{kind}/{id})
+	Unfavorite(c *gin.Context, kind string, id string)
+
+	// (PUT /me/favorites/{kind}/{id})
+	Favorite(c *gin.Context, kind string, id string)
+
+	// (GET /me/library)
+	Library(c *gin.Context)
+
+	// (PUT /me/listens/{id})
+	RecordListen(c *gin.Context, id string)
+
+	// (DELETE /me/playlists/{id})
+	DeletePlaylist(c *gin.Context, id string, params DeletePlaylistParams)
+
+	// (PUT /me/playlists/{id})
+	SavePlaylist(c *gin.Context, id string)
 
 	// (GET /me/queue)
 	Queue(c *gin.Context)
@@ -380,6 +447,175 @@ func (siw *ServerInterfaceWrapper) Me(c *gin.Context) {
 	}
 
 	siw.Handler.Me(c)
+}
+
+// Unfavorite operation middleware
+func (siw *ServerInterfaceWrapper) Unfavorite(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "kind" -------------
+	var kind string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", c.Param("kind"), &kind, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter kind: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Unfavorite(c, kind, id)
+}
+
+// Favorite operation middleware
+func (siw *ServerInterfaceWrapper) Favorite(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "kind" -------------
+	var kind string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", c.Param("kind"), &kind, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter kind: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Favorite(c, kind, id)
+}
+
+// Library operation middleware
+func (siw *ServerInterfaceWrapper) Library(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Library(c)
+}
+
+// RecordListen operation middleware
+func (siw *ServerInterfaceWrapper) RecordListen(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.RecordListen(c, id)
+}
+
+// DeletePlaylist operation middleware
+func (siw *ServerInterfaceWrapper) DeletePlaylist(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeletePlaylistParams
+
+	// ------------- Required query parameter "version" -------------
+
+	if paramValue := c.Query("version"); paramValue != "" {
+
+	} else {
+		siw.ErrorHandler(c, fmt.Errorf("Query argument version is required, but not found"), http.StatusBadRequest)
+		return
+	}
+
+	err = runtime.BindQueryParameter("form", true, true, "version", c.Request.URL.Query(), &params.Version)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter version: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeletePlaylist(c, id, params)
+}
+
+// SavePlaylist operation middleware
+func (siw *ServerInterfaceWrapper) SavePlaylist(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SavePlaylist(c, id)
 }
 
 // Queue operation middleware
@@ -577,6 +813,12 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/admin/songs/:id/publish", wrapper.Publish)
 	router.DELETE(options.BaseURL+"/me", wrapper.Logout)
 	router.GET(options.BaseURL+"/me", wrapper.Me)
+	router.DELETE(options.BaseURL+"/me/favorites/:kind/:id", wrapper.Unfavorite)
+	router.PUT(options.BaseURL+"/me/favorites/:kind/:id", wrapper.Favorite)
+	router.GET(options.BaseURL+"/me/library", wrapper.Library)
+	router.PUT(options.BaseURL+"/me/listens/:id", wrapper.RecordListen)
+	router.DELETE(options.BaseURL+"/me/playlists/:id", wrapper.DeletePlaylist)
+	router.PUT(options.BaseURL+"/me/playlists/:id", wrapper.SavePlaylist)
 	router.GET(options.BaseURL+"/me/queue", wrapper.Queue)
 	router.PUT(options.BaseURL+"/me/queue", wrapper.SaveQueue)
 	router.GET(options.BaseURL+"/search", wrapper.Search)

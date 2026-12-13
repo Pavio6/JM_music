@@ -163,6 +163,28 @@ test("publish, search, play across navigation and restore a paused queue", async
     if (width === 390) await shot(listener, "mobile");
   }
   await listener.setViewportSize({ width: 1440, height: 820 });
+  await listener.getByRole("button", { name: "Like", exact: true }).click();
+  await expect(
+    listener.getByRole("button", { name: "Unlike", exact: true }),
+  ).toBeVisible();
+  await listener.locator('nav a[href="/library"]').click();
+  await listener.getByLabel("New playlist").fill(title);
+  await listener.getByRole("button", { name: "Create", exact: true }).click();
+  const liked = listener.locator(".song-line").filter({ hasText: title });
+  await liked.getByRole("button", { name: "Add to playlist" }).click();
+  await listener
+    .getByRole("button", { name: title + " · 1 · Private" })
+    .click();
+  await expect(liked.getByRole("button", { name: "Remove" })).toBeVisible();
+  await shot(listener, "library");
+  listener.once("dialog", (d) => d.accept());
+  await listener.getByRole("button", { name: "Delete playlist" }).click();
+  await expect(
+    listener.getByRole("button", { name: "Delete playlist" }),
+  ).toHaveCount(0);
+  await liked.getByRole("button", { name: "Unlike" }).click();
+  await expect(liked).toHaveCount(0);
+  await listener.locator('nav a[href="/queue"]').click();
   // Simulate one unavailable older song without changing the persisted queue.
   await listener.route(
     "**/api/v1/me/queue",

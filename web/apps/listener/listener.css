@@ -195,6 +195,73 @@
   justify-content: space-between;
   margin: 30px 0 10px;
 }
+.bar,
+.tabs,
+.song-line,
+.mini-song {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.bar,
+.tabs {
+  flex-wrap: wrap;
+  margin-block: 16px;
+}
+.bar :is(input:not([type="checkbox"]), select) {
+  width: min(310px, 100%);
+  min-width: 0;
+}
+.bar input[type="checkbox"] {
+  width: auto;
+  margin-right: 6px;
+}
+.tabs button,
+.bar h2 {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.tabs button {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 30px;
+}
+[aria-pressed="true"] {
+  color: var(--accent);
+}
+.tabs button[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.song-line {
+  border-bottom: 1px solid var(--line);
+  gap: 0;
+}
+.mini-song,
+.track {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.mini-song {
+  justify-content: flex-start;
+  padding: 8px;
+}
+.mini-song img {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+}
+.mini-song span,
+.mini-song small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mini-song small {
+  color: var(--sub);
+}
 .track {
   display: grid;
   grid-template-columns: 32px 50px minmax(0, 1fr) 28% 60px 26px;
@@ -406,7 +473,7 @@ footer {
     display: none;
   }
   .shell nav {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, 1fr);
     margin: 0;
   }
   .shell aside nav a {
@@ -426,7 +493,7 @@ footer {
     width: 100%;
   }
   .discover kbd,
-  .track span,
+  .track > span,
   .track > svg,
   .volume,
   .current > svg {
@@ -456,7 +523,7 @@ footer {
     margin: 16px 0 6px;
   }
   .track {
-    grid-template-columns: 21px 44px 1fr 40px;
+    grid-template-columns: 21px 44px minmax(0, 1fr) 40px;
     gap: 9px;
     padding: 9px 0;
   }
