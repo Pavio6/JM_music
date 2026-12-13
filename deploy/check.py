@@ -287,6 +287,37 @@ try:
     changes = second.call("/me/changes?after=" + str(after))
     assert [item["kind"] for item in changes] == ["sent", "read", "recall"]
     assert [item["revision"] for item in changes] == list(range(after + 1, after + 4))
+    links = "/me/profiles/" + peer + "/"
+    assert user.call(links + "followers") == []
+    assert any(x["id"] == me for x in second.call(links + "followers"))
+    opts = dict(
+        alias="South",
+        bio="",
+        public=True,
+        inbox=True,
+        showFollowers=True,
+        showFollowing=False,
+        showPlaylists=True,
+    )
+    second.call("/me/profile", opts, "PUT", 204)
+    assert any(x["id"] == me for x in user.call(links + "followers"))
+    shared = uuid.uuid4().hex
+    resource = "/me/playlists/" + shared
+    second.call(resource, playlist, "PUT", 204)
+    try:
+        assert not any(x["id"] == shared for x in user.call(links + "playlists"))
+        second.call(resource, dict(playlist, version=1, public=True), "PUT", 204)
+        assert any(x["id"] == shared for x in user.call(links + "playlists"))
+        second.call("/me/profile", dict(opts, public=False, inbox=False), "PUT", 204)
+        assert not user.call(links + "followers") and not user.call(links + "playlists")
+        assert not second.call("/me/community")["me"]["showFollowers"]
+    finally:
+        version = next(
+            x["version"]
+            for x in second.call("/me/library")["playlists"]
+            if x["id"] == shared
+        )
+        second.call(resource + "?version=" + str(version), method="DELETE", expect=204)
     user.call("/me/follows/" + peer, method="DELETE", expect=204)
 finally:
     for client, profile in zip(pair, profiles):

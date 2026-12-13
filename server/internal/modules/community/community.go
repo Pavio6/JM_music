@@ -40,16 +40,17 @@ func applied(r sql.Result, e error) error {
 func duplicate(e error) bool { var db *mysql.MySQLError; return errors.As(e, &db) && db.Number == 1062 }
 
 type Profile struct {
-	Avatar                             bool
-	ID, Alias, Bio                     string
-	Public, Inbox, Following, Follower bool
-	Unread                             int
+	ShowFollowers, ShowFollowing, ShowPlaylists bool
+	Avatar                                      bool
+	ID, Alias, Bio                              string
+	Public, Inbox, Following, Follower          bool
+	Unread                                      int
 }
 type Ticket struct{ ID, Text, Reply string }
 
 func (s Service) Directory(ctx context.Context, user string) ([]Profile, []Ticket, error) {
 	// A previous conversation must not keep exposing a newly private profile.
-	rows, e := s.DB.QueryContext(ctx, `SELECT a.id,IF(a.discoverable OR a.id=?,a.alias,''),IF(a.discoverable OR a.id=?,a.bio,''),a.discoverable,a.inbox,a.avatar_key IS NOT NULL,
+	rows, e := s.DB.QueryContext(ctx, `SELECT a.id,IF(a.discoverable OR a.id=?,a.alias,''),IF(a.discoverable OR a.id=?,a.bio,''),a.discoverable,a.inbox,a.avatar_key IS NOT NULL,a.show_followers,a.show_following,a.show_playlists,
  EXISTS(SELECT 1 FROM follows WHERE actor=? AND target=a.id),EXISTS(SELECT 1 FROM follows WHERE actor=a.id AND target=?),
  (SELECT COUNT(*) FROM messages WHERE recipient=? AND sender=a.id AND NOT seen AND NOT recalled AND NOT recipient_deleted) AS unread
  FROM accounts a WHERE a.role='listener' AND a.enabled AND (a.id=? OR a.discoverable OR EXISTS(SELECT 1 FROM messages WHERE (sender=? AND recipient=a.id AND NOT sender_deleted) OR (recipient=? AND sender=a.id AND NOT recipient_deleted)))
@@ -61,10 +62,11 @@ func (s Service) Directory(ctx context.Context, user string) ([]Profile, []Ticke
 	var people []Profile
 	for rows.Next() {
 		var p Profile
-		if e = rows.Scan(&p.ID, &p.Alias, &p.Bio, &p.Public, &p.Inbox, &p.Avatar, &p.Following, &p.Follower, &p.Unread); e != nil {
+		if e = rows.Scan(&p.ID, &p.Alias, &p.Bio, &p.Public, &p.Inbox, &p.Avatar, &p.ShowFollowers, &p.ShowFollowing, &p.ShowPlaylists, &p.Following, &p.Follower, &p.Unread); e != nil {
 			return nil, nil, e
 		}
 		if !p.Public && p.ID != user {
+			p.ShowFollowers, p.ShowFollowing, p.ShowPlaylists = false, false, false
 			p.Avatar = false
 			p.Inbox = false
 			p.Following = false
@@ -93,12 +95,13 @@ func (s Service) Directory(ctx context.Context, user string) ([]Profile, []Ticke
 	}
 	return people, items, tickets.Err()
 }
-func (s Service) Profile(ctx context.Context, user, alias, bio string, public, inbox bool) error {
+func (s Service) Profile(ctx context.Context, user string, p Profile) error {
+	alias, bio, public, inbox := p.Alias, p.Bio, p.Public, p.Inbox
 	alias = strings.TrimSpace(alias)
 	if (public && alias == "") || utf8.RuneCountInString(alias) > 60 || utf8.RuneCountInString(bio) > 240 || (!public && inbox) {
 		return platform.ErrInvalid
 	}
-	_, e := s.DB.ExecContext(ctx, "UPDATE accounts SET alias=?,bio=?,discoverable=?,inbox=? WHERE id=? AND role='listener'", alias, bio, public, inbox, user)
+	_, e := s.DB.ExecContext(ctx, "UPDATE accounts SET alias=?,bio=?,discoverable=?,inbox=?,show_followers=?,show_following=?,show_playlists=? WHERE id=? AND role='listener'", alias, bio, public, inbox, public && p.ShowFollowers, public && p.ShowFollowing, public && p.ShowPlaylists, user)
 	return e
 }
 func (s Service) Follow(ctx context.Context, user, target string, keep bool) error {

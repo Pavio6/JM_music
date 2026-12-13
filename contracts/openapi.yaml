@@ -166,6 +166,13 @@ paths:
       responses:
         '200': {description: My settings and visible contacts, content: {application/json: {schema: {$ref: '#/components/schemas/Community'}}}}
         default: {$ref: '#/components/responses/Error'}
+  /me/profiles/{id}/{section}:
+    get:
+      operationId: ProfileLinks
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: section, in: path, required: true, schema: {type: string, enum: [followers, following, playlists]}}
+      responses: *options
   /me/profile:
     put:
       operationId: SaveProfile
@@ -378,15 +385,18 @@ components:
       properties: {text: {type: string, maxLength: 1000}}
     ProfileInput:
       type: object
-      required: [alias, bio, public, inbox]
+      required: [alias, bio, public, inbox, showFollowers, showFollowing, showPlaylists]
       properties: &profileFields
         alias: {type: string, maxLength: 60}
         bio: {type: string, maxLength: 240}
         public: {type: boolean}
         inbox: {type: boolean}
+        showFollowers: {type: boolean}
+        showFollowing: {type: boolean}
+        showPlaylists: {type: boolean}
     Profile:
       type: object
-      required: [id, alias, bio, public, inbox, following, follower, unread, avatar, online]
+      required: [id, alias, bio, public, inbox, following, follower, unread, avatar, online, showFollowers, showFollowing, showPlaylists]
       properties:
         <<: *profileFields
         id: {type: string}

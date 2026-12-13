@@ -51,6 +51,13 @@ const (
 	UploadRequestKindVideo  UploadRequestKind = "video"
 )
 
+// Defines values for ProfileLinksParamsSection.
+const (
+	Followers ProfileLinksParamsSection = "followers"
+	Following ProfileLinksParamsSection = "following"
+	Playlists ProfileLinksParamsSection = "playlists"
+)
+
 // Defines values for SearchParamsField.
 const (
 	Album  SearchParamsField = "album"
@@ -245,24 +252,30 @@ type PlaylistInput struct {
 
 // Profile defines model for Profile.
 type Profile struct {
-	Alias     string `json:"alias"`
-	Avatar    bool   `json:"avatar"`
-	Bio       string `json:"bio"`
-	Follower  bool   `json:"follower"`
-	Following bool   `json:"following"`
-	Id        string `json:"id"`
-	Inbox     bool   `json:"inbox"`
-	Online    bool   `json:"online"`
-	Public    bool   `json:"public"`
-	Unread    int    `json:"unread"`
+	Alias         string `json:"alias"`
+	Avatar        bool   `json:"avatar"`
+	Bio           string `json:"bio"`
+	Follower      bool   `json:"follower"`
+	Following     bool   `json:"following"`
+	Id            string `json:"id"`
+	Inbox         bool   `json:"inbox"`
+	Online        bool   `json:"online"`
+	Public        bool   `json:"public"`
+	ShowFollowers bool   `json:"showFollowers"`
+	ShowFollowing bool   `json:"showFollowing"`
+	ShowPlaylists bool   `json:"showPlaylists"`
+	Unread        int    `json:"unread"`
 }
 
 // ProfileInput defines model for ProfileInput.
 type ProfileInput struct {
-	Alias  string `json:"alias"`
-	Bio    string `json:"bio"`
-	Inbox  bool   `json:"inbox"`
-	Public bool   `json:"public"`
+	Alias         string `json:"alias"`
+	Bio           string `json:"bio"`
+	Inbox         bool   `json:"inbox"`
+	Public        bool   `json:"public"`
+	ShowFollowers bool   `json:"showFollowers"`
+	ShowFollowing bool   `json:"showFollowing"`
+	ShowPlaylists bool   `json:"showPlaylists"`
 }
 
 // Queue defines model for Queue.
@@ -369,6 +382,9 @@ type MessagesParams struct {
 type DeletePlaylistParams struct {
 	Version int `form:"version" json:"version"`
 }
+
+// ProfileLinksParamsSection defines parameters for ProfileLinks.
+type ProfileLinksParamsSection string
 
 // SearchParams defines parameters for Search.
 type SearchParams struct {
@@ -566,6 +582,9 @@ type ServerInterface interface {
 
 	// (PUT /me/profile)
 	SaveProfile(c *gin.Context)
+
+	// (GET /me/profiles/{id}/{section})
+	ProfileLinks(c *gin.Context, id string, section ProfileLinksParamsSection)
 
 	// (GET /me/queue)
 	Queue(c *gin.Context)
@@ -1557,6 +1576,39 @@ func (siw *ServerInterfaceWrapper) SaveProfile(c *gin.Context) {
 	siw.Handler.SaveProfile(c)
 }
 
+// ProfileLinks operation middleware
+func (siw *ServerInterfaceWrapper) ProfileLinks(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "section" -------------
+	var section ProfileLinksParamsSection
+
+	err = runtime.BindStyledParameterWithOptions("simple", "section", c.Param("section"), &section, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter section: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ProfileLinks(c, id, section)
+}
+
 // Queue operation middleware
 func (siw *ServerInterfaceWrapper) Queue(c *gin.Context) {
 
@@ -1906,6 +1958,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.DELETE(options.BaseURL+"/me/playlists/:id", wrapper.DeletePlaylist)
 	router.PUT(options.BaseURL+"/me/playlists/:id", wrapper.SavePlaylist)
 	router.PUT(options.BaseURL+"/me/profile", wrapper.SaveProfile)
+	router.GET(options.BaseURL+"/me/profiles/:id/:section", wrapper.ProfileLinks)
 	router.GET(options.BaseURL+"/me/queue", wrapper.Queue)
 	router.PUT(options.BaseURL+"/me/queue", wrapper.SaveQueue)
 	router.PUT(options.BaseURL+"/me/starts/:id", wrapper.StartMedia)

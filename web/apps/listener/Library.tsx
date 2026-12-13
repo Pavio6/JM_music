@@ -189,7 +189,9 @@ export function LibraryPanel({
   disabled: boolean;
 }) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState("favorites");
+  const [tab, setTab] = useState(
+    () => new URLSearchParams(location.search).get("playlist") || "favorites",
+  );
   const [target, setTarget] = useState("");
   const { data, busy, save, remove, favorite } = library;
   const refresh = data.refetch;
@@ -200,7 +202,12 @@ export function LibraryPanel({
   const mine = lists.filter((p) => p.mine);
   const selected = lists.find((p) => p.id === tab);
   const dest = mine.find((p) => p.id === target) ?? mine[0];
-  const ids = selected?.ids ?? data.data?.[tab as keyof typeof views] ?? [];
+  const ids =
+    selected?.ids ??
+    (Object.hasOwn(views, tab)
+      ? data.data?.[tab as keyof typeof views]
+      : undefined) ??
+    [];
   const songs = useQuery({
     queryKey: ["library-tracks", ids],
     enabled: ids.length > 0,

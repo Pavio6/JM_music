@@ -400,6 +400,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/profiles/{id}/{section}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ProfileLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/profile": {
         parameters: {
             query?: never;
@@ -810,12 +826,18 @@ export interface components {
             bio: string;
             public: boolean;
             inbox: boolean;
+            showFollowers: boolean;
+            showFollowing: boolean;
+            showPlaylists: boolean;
         };
         Profile: {
             alias: string;
             bio: string;
             public: boolean;
             inbox: boolean;
+            showFollowers: boolean;
+            showFollowing: boolean;
+            showPlaylists: boolean;
             id: string;
             following: boolean;
             avatar: boolean;
@@ -1573,6 +1595,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Community"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    ProfileLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                section: "followers" | "following" | "playlists";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Options */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Option"][];
                 };
             };
             default: components["responses"]["Error"];
