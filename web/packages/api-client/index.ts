@@ -19,10 +19,12 @@ api.use({
   },
 });
 export async function unwrap<T>(
-  request: Promise<{ data?: T; error?: { code: string } }>,
+  request: Promise<{ data?: T; error?: { code: string }; response?: Response }>,
 ): Promise<T> {
   const result = await request;
-  if (result.error) throw new Error(result.error.code);
+  // Proxies may return an empty error response instead of the API error envelope.
+  if (result.error || result.response?.ok === false)
+    throw new Error(result.error?.code ?? "request_failed");
   return result.data as T;
 }
 export function grant(id: string) {

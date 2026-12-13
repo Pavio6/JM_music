@@ -63,6 +63,9 @@ void i18n.use(initReactI18next).init({
         Published: "已发布",
         Draft: "草稿",
         "Verifying files…": "正在校验文件…",
+        "Invalid audio file": "音频文件无效。",
+        "Invalid cover file": "封面文件无效。",
+        "Invalid lyrics file": "歌词文件无效。",
         Reload: "重新加载",
         "Playback failed. Try again.": "播放失败，请重试。",
         "Queue changed. Reload to sync.": "队列有变更，请刷新同步。",
@@ -139,6 +142,7 @@ export function Access({
   function clear() {
     setSession();
     setUser(null);
+    setError(false);
     cache.clear();
   }
   function accept(u: Session) {
@@ -147,20 +151,33 @@ export function Access({
   }
   useEffect(() => {
     window.addEventListener("session-expired", clear);
-    void unwrap(api.GET("/me")).then(accept, clear);
+    void unwrap(api.GET("/me")).then(accept, (e) => {
+      if (e instanceof Error && e.message === "unauthorized") clear();
+      else setError(true);
+    });
     return () => window.removeEventListener("session-expired", clear);
   }, []);
   if (user === undefined)
     return (
       <main className="login">
         <Brand studio={studio} />
+        {error && (
+          <p role="alert">
+            {t("Load failed")}{" "}
+            <button onClick={() => location.reload()}>{t("Reload")}</button>
+          </p>
+        )}
       </main>
     );
   if (user)
     return (
       <QueryClientProvider client={cache}>
         {children(() => {
-          void unwrap(api.DELETE("/me")).then(clear, () => setError(true));
+          void unwrap(api.DELETE("/me")).then(clear, (e) => {
+            // The expiry event already signed us out; do not show a login error.
+            if (!(e instanceof Error && e.message === "unauthorized"))
+              setError(true);
+          });
         })}
         {error && <p role="alert">{t("Load failed")}</p>}
       </QueryClientProvider>

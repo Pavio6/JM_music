@@ -36,7 +36,7 @@ function Studio({ logout }: { logout: () => void }) {
     } catch (e) {
       setError(
         e instanceof Error && e.message.startsWith("Invalid ")
-          ? e.message
+          ? t(e.message)
           : t("Save failed. Check the fields and try again."),
       );
     } finally {
@@ -135,7 +135,12 @@ function Studio({ logout }: { logout: () => void }) {
           {preview && (
             <div className="preview">
               <strong>{preview.name}</strong>
-              <audio controls autoPlay src={preview.src} />
+              <audio
+                controls
+                autoPlay
+                src={preview.src}
+                onError={() => setError(t("Playback failed. Try again."))}
+              />
             </div>
           )}
           {songs.isLoading ? (
@@ -228,15 +233,22 @@ function Studio({ logout }: { logout: () => void }) {
           >
             <label>
               {t("Track title")}
-              <input name="name" required maxLength={120} />
+              <input disabled={busy} name="name" required maxLength={120} />
             </label>
             <label>
               {t("Audio")} · MP3 / PCM WAV · 32 MiB
-              <input name="audio" required type="file" accept=".mp3,.wav" />
+              <input
+                disabled={busy}
+                name="audio"
+                required
+                type="file"
+                accept=".mp3,.wav"
+              />
             </label>
             <label>
               {t("Cover")} · JPG / PNG · 5 MiB
               <input
+                disabled={busy}
                 required
                 type="file"
                 name="cover"
@@ -245,7 +257,12 @@ function Studio({ logout }: { logout: () => void }) {
             </label>
             <label>
               {t("Lyrics")} · LRC / TXT · 256 KiB
-              <input type="file" name="lyrics" accept=".lrc,.txt" />
+              <input
+                disabled={busy}
+                type="file"
+                name="lyrics"
+                accept=".lrc,.txt"
+              />
             </label>
             {error && <p role="alert">{error}</p>}
             <button className="primary" disabled={busy || !album}>
