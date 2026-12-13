@@ -1,0 +1,262 @@
+@import "tailwindcss";
+@source '../../apps';
+:root {
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  color-scheme: dark;
+  --bg: #101113;
+  --panel: #1b1d21;
+  --text: #f5f6f7;
+  --sub: #a9afba;
+  --line: #ffffff18;
+  --accent: #b8f36b;
+  --ink: #13190b;
+  --danger: #ff938b;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f7f8fa;
+  --panel: #fff;
+  --text: #16191d;
+  --line: #1719231c;
+  --sub: #59616c;
+  --accent: #356b18;
+  --ink: white;
+  --danger: #af2926;
+}
+body {
+  margin: 0;
+}
+button,
+a {
+  cursor: pointer;
+  color: inherit;
+  text-decoration: none;
+}
+button,
+.tools,
+a,
+.brand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+button {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  transition:
+    background 0.15s,
+    opacity 0.15s;
+}
+button:hover,
+a:hover {
+  background: var(--line);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+button svg,
+.tools svg,
+a svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.primary {
+  font-weight: 650;
+  color: var(--ink);
+  background: var(--accent);
+  padding: 0 22px;
+}
+.primary:hover {
+  background: var(--accent);
+  opacity: 0.86;
+}
+.tools {
+  gap: 0;
+  color: var(--sub);
+}
+.brand {
+  font-size: 21px;
+  font-weight: 780;
+  letter-spacing: -1px;
+}
+.brand svg {
+  color: var(--accent);
+}
+label {
+  font-size: 14px;
+  display: grid;
+  gap: 7px;
+  font-weight: 550;
+  min-width: 0;
+}
+input:not([type="range"]),
+select {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  width: 100%;
+  font: inherit;
+  min-width: 0;
+  color: inherit;
+}
+input[type="range"] {
+  accent-color: var(--accent);
+  height: 5px;
+  cursor: pointer;
+}
+input[type="file"]::file-selector-button {
+  margin-right: 12px;
+  color: var(--accent);
+  cursor: pointer;
+}
+*:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+h1,
+h2 {
+  font-weight: 720;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+}
+h1 {
+  font-size: clamp(27px, 3vw, 40px);
+}
+h2 {
+  font-size: 24px;
+}
+small {
+  color: var(--sub);
+  font-size: 13px;
+}
+[role="alert"] {
+  color: var(--danger);
+}
+.login {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.login section {
+  display: grid;
+  place-items: center;
+  position: relative;
+  padding: 32px;
+}
+.login .tools {
+  position: absolute;
+  right: 24px;
+  top: 18px;
+}
+.login form {
+  display: grid;
+  gap: 21px;
+  width: min(370px, 100%);
+}
+.login .brand {
+  justify-self: start;
+}
+.login h1 {
+  margin: 14px 0;
+}
+.login .primary {
+  margin-top: 10px;
+  height: 50px;
+}
+.print {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      ellipse at 13% 110%,
+      #e9fe9c 0%,
+      #99ca80 20%,
+      transparent 59%
+    ),
+    radial-gradient(ellipse at 85% 15%, #ffab87, #c178c9 36%, #5844ac 72%);
+}
+.disc {
+  position: absolute;
+  aspect-ratio: 1;
+  width: 108%;
+  left: 9%;
+  top: 4%;
+  border-radius: 50%;
+  background: repeating-radial-gradient(
+    transparent 0 1.1%,
+    #201337 1.14% 1.42%
+  );
+  transform: rotate(-32deg) scaleX(0.58);
+  mask-image: radial-gradient(transparent 16%, black 16%);
+}
+.print:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg viewBox='0 0 170 170' xmlns='http://www.w3.org/2000/svg' width='170' height='170'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23n)' opacity='.28' d='M0 0h170v170H0z'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+.stamp {
+  position: absolute;
+  bottom: 8%;
+  left: 7%;
+  color: #13131b;
+  font-size: 14vw;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.11em;
+}
+.stamp span {
+  vertical-align: top;
+  font-size: 0.17em;
+  letter-spacing: -0.06em;
+}
+.print small {
+  position: absolute;
+  bottom: 4%;
+  left: 8%;
+  color: #16151b;
+  letter-spacing: 0.15em;
+  font-weight: 650;
+}
+@media (max-width: 760px) {
+  .login {
+    grid-template-columns: 1fr;
+    grid-template-rows: 23vh 1fr;
+  }
+  .login section {
+    padding: 80px 24px 50px;
+  }
+  .print small {
+    display: none;
+  }
+  .disc {
+    width: 76%;
+    left: 28%;
+    top: -40%;
+  }
+  .tools button {
+    width: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
