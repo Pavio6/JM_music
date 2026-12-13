@@ -386,8 +386,8 @@ components:
       properties: {name: {type: string}, albumId: {type: string}, audio: {type: string}, cover: {type: string}, lyrics: {type: string}, video: {type: string}, downloadable: {type: boolean}}
     Song:
       type: object
-      required: [id, name, artist, album, artistId, albumId, cover, status, durationMs, video, downloadable]
-      properties: {id: {type: string}, name: {type: string}, artist: {type: string}, album: {type: string}, artistId: {type: string}, albumId: {type: string}, cover: {type: string}, status: {type: string}, durationMs: {type: integer}, video: {type: boolean}, downloadable: {type: boolean}}
+      required: [id, name, artist, album, artistId, albumId, cover, status, durationMs, video, downloadable, liked, artistFollowed]
+      properties: {id: {type: string}, name: {type: string}, artist: {type: string}, album: {type: string}, artistId: {type: string}, albumId: {type: string}, liked: {type: boolean}, artistFollowed: {type: boolean}, cover: {type: string}, status: {type: string}, durationMs: {type: integer}, video: {type: boolean}, downloadable: {type: boolean}}
     Grant:
       type: object
       required: [url, lyrics, expiresIn]
@@ -460,11 +460,12 @@ components:
         public: {type: boolean}
     Playlist:
       type: object
-      required: [id, name, ids, version, public, mine]
+      required: [id, name, ids, version, public, mine, liked]
       properties:
         <<: *playlistFields
         id: {type: string}
         mine: {type: boolean}
+        liked: {type: boolean}
         label: {type: string}
     MediaStart:
       type: object

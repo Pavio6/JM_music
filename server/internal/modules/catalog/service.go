@@ -69,7 +69,7 @@ func (s Service) Draft(ctx context.Context, owner string, d Draft) (string, erro
 }
 
 // Songs includes private drafts only for their owner in the studio.
-type Search struct{ Field, Artist, Album string }
+type Search struct{ Viewer, Field, Artist, Album string }
 
 func (s Service) Songs(ctx context.Context, studioOwner, q string, ids []string, f Search) ([]store.SongsRow, error) {
 	switch f.Field {
@@ -83,7 +83,7 @@ func (s Service) Songs(ctx context.Context, studioOwner, q string, ids []string,
 	if utf8.RuneCountInString(q) > 120 || len(ids) > 100 {
 		return nil, platform.ErrInvalid
 	}
-	rows, e := s.Queries.Songs(ctx, store.SongsParams{StudioOwner: studioOwner, Category: f.Field, ArtistID: f.Artist, AnyArtist: f.Artist == "", AlbumID: f.Album, AnyAlbum: f.Album == "", AnyMedia: f.Field != "video", Term: q, EmptySearch: q == "", FullCatalog: len(ids) == 0, SongIds: ids})
+	rows, e := s.Queries.Songs(ctx, store.SongsParams{Viewer: f.Viewer, StudioOwner: studioOwner, Category: f.Field, ArtistID: f.Artist, AnyArtist: f.Artist == "", AlbumID: f.Album, AnyAlbum: f.Album == "", AnyMedia: f.Field != "video", Term: q, EmptySearch: q == "", FullCatalog: len(ids) == 0, SongIds: ids})
 	if e != nil {
 		return nil, e
 	}

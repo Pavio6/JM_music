@@ -248,6 +248,7 @@ type Playlist struct {
 	Id       string   `json:"id"`
 	Ids      []string `json:"ids"`
 	Label    *string  `json:"label,omitempty"`
+	Liked    bool     `json:"liked"`
 	Mine     bool     `json:"mine"`
 	Name     string   `json:"name"`
 	Public   bool     `json:"public"`
@@ -320,17 +321,19 @@ type Session struct {
 
 // Song defines model for Song.
 type Song struct {
-	Album        string `json:"album"`
-	AlbumId      string `json:"albumId"`
-	Artist       string `json:"artist"`
-	ArtistId     string `json:"artistId"`
-	Cover        string `json:"cover"`
-	Downloadable bool   `json:"downloadable"`
-	DurationMs   int    `json:"durationMs"`
-	Id           string `json:"id"`
-	Name         string `json:"name"`
-	Status       string `json:"status"`
-	Video        bool   `json:"video"`
+	Album          string `json:"album"`
+	AlbumId        string `json:"albumId"`
+	Artist         string `json:"artist"`
+	ArtistFollowed bool   `json:"artistFollowed"`
+	ArtistId       string `json:"artistId"`
+	Cover          string `json:"cover"`
+	Downloadable   bool   `json:"downloadable"`
+	DurationMs     int    `json:"durationMs"`
+	Id             string `json:"id"`
+	Liked          bool   `json:"liked"`
+	Name           string `json:"name"`
+	Status         string `json:"status"`
+	Video          bool   `json:"video"`
 }
 
 // Status defines model for Status.

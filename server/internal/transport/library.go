@@ -11,7 +11,7 @@ func playlists(x library.Snapshot, own bool) []Playlist {
 		if own && !p.Mine {
 			continue
 		}
-		lists = append(lists, Playlist{Id: p.ID, Ids: p.IDs, Name: p.Name, Version: p.Version, Public: p.Public, Mine: p.Mine, Category: &p.Category, Label: &p.Label})
+		lists = append(lists, Playlist{Id: p.ID, Ids: p.IDs, Name: p.Name, Version: p.Version, Public: p.Public, Mine: p.Mine, Liked: p.Liked, Category: &p.Category, Label: &p.Label})
 	}
 	return lists
 }

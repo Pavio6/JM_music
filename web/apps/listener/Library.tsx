@@ -89,6 +89,7 @@ export function useListening(audio: HTMLAudioElement) {
 }
 
 export function useLibrary() {
+  const client = useQueryClient();
   const data = useQuery({ queryKey: ["library"], queryFn: snapshot });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -111,19 +112,20 @@ export function useLibrary() {
       setBusy(false);
     }
   }
-  function favorite(kind: "playlist" | "song" | "artist", id: string) {
+  // Membership belongs to the displayed item, not the latest hundred favorites.
+  function favorite(
+    kind: "playlist" | "song" | "artist",
+    id: string,
+    liked: boolean,
+  ) {
     const params = { path: { kind, id } };
-    const liked =
-      kind === "artist"
-        ? data.data?.artists.some((a) => a.id === id)
-        : (kind === "song" ? data.data?.favorites : data.data?.saved)?.includes(
-            id,
-          );
-    return write(() =>
-      liked
-        ? unwrap(api.DELETE("/me/favorites/{kind}/{id}", { params }))
-        : unwrap(api.PUT("/me/favorites/{kind}/{id}", { params })),
-    );
+    return write(async () => {
+      if (liked)
+        await unwrap(api.DELETE("/me/favorites/{kind}/{id}", { params }));
+      else await unwrap(api.PUT("/me/favorites/{kind}/{id}", { params }));
+      if (kind !== "playlist")
+        await client.invalidateQueries({ queryKey: ["catalog"] });
+    });
   }
   function save(p: List) {
     return write(() =>
@@ -166,13 +168,13 @@ type Library = ReturnType<typeof useLibrary>;
 
 export function Like({ library, song }: { library: Library; song: Song }) {
   const { t } = useTranslation();
-  const liked = library.data.data?.favorites.includes(song.id);
+  const liked = song.liked;
   return (
     <button
       aria-pressed={!!liked}
       aria-label={t(liked ? "Unlike" : "Like")}
       disabled={library.busy || !library.data.data}
-      onClick={() => void library.favorite("song", song.id)}
+      onClick={() => void library.favorite("song", song.id, liked)}
     >
       <Heart fill={liked ? "currentColor" : "none"} />
     </button>
@@ -209,14 +211,14 @@ export function LibraryPanel({
       : undefined) ??
     [];
   const songs = useQuery({
-    queryKey: ["library-tracks", ids],
+    queryKey: ["catalog", "library-tracks", ids],
     enabled: ids.length > 0,
     queryFn: () =>
       unwrap(api.GET("/search", { params: { query: { ids: ids.join(",") } } })),
   });
   const byID = new Map(songs.data?.map((s) => [s.id, s]));
   const rows = ids.map((i) => byID.get(i)).filter((s): s is Song => !!s);
-  const liked = selected && data.data?.saved.includes(selected.id);
+  const liked = selected?.liked;
   function move(i: number, j: number) {
     if (!selected || rows.length !== ids.length) return;
     const order = [...ids];
@@ -280,6 +282,7 @@ export function LibraryPanel({
               name,
               public: false,
               mine: true,
+              liked: false,
               ids: [],
             })
           ) {
@@ -308,7 +311,7 @@ export function LibraryPanel({
             aria-pressed={tab === p.id}
             onClick={() => setTab(p.id)}
           >
-            {data.data?.saved.includes(p.id) ? "♥ " : ""}
+            {p.liked ? "♥ " : ""}
             {p.name} · {p.ids.length} · {t(p.public ? "Public" : "Private")}
           </button>
         ))}
@@ -369,7 +372,9 @@ export function LibraryPanel({
           <button
             aria-label={t(liked ? "Unlike" : "Like")}
             disabled={busy}
-            onClick={() => void favorite("playlist", selected.id)}
+            onClick={() =>
+              void favorite("playlist", selected.id, selected.liked)
+            }
           >
             <Heart fill={liked ? "currentColor" : "none"} />
           </button>

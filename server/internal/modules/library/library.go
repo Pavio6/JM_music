@@ -18,6 +18,7 @@ import (
 
 type Service struct{ DB *sql.DB }
 type Playlist struct {
+	Liked                     bool
 	ID, Name, Category, Label string
 	IDs                       []string
 	Version                   int
@@ -235,11 +236,12 @@ func (s Service) Snapshot(ctx context.Context, user string) (Snapshot, error) {
 		return out, e
 	}
 	defer tx.Rollback()
-	rows, e := tx.QueryContext(ctx, `SELECT p.id,p.name,p.version,p.shared,p.owner_id=?,s.id,COALESCE(t.id,''),COALESCE(t.name,'') FROM
+	rows, e := tx.QueryContext(ctx, `SELECT p.id,p.name,p.version,p.shared,p.owner_id=?,s.id,COALESCE(t.id,''),COALESCE(t.name,''),f.target_id IS NOT NULL FROM
  (SELECT * FROM playlists WHERE owner_id=? OR shared ORDER BY owner_id=? DESC,category IS NOT NULL DESC,updated_at DESC,id LIMIT 100) p
  LEFT JOIN taxonomy t ON p.category=t.id
+ LEFT JOIN favorites f ON f.user_id=? AND f.kind='playlist' AND f.target_id=p.id
  LEFT JOIN playlist_items i ON i.playlist_id=p.id LEFT JOIN songs s ON s.id=i.song_id AND s.status='published'
- ORDER BY p.owner_id=? DESC,p.updated_at DESC,p.id,i.position`, user, user, user, user)
+ ORDER BY p.owner_id=? DESC,p.updated_at DESC,p.id,i.position`, user, user, user, user, user)
 	if e != nil {
 		return out, e
 	}
@@ -247,7 +249,7 @@ func (s Service) Snapshot(ctx context.Context, user string) (Snapshot, error) {
 	for rows.Next() {
 		var p Playlist
 		var song sql.NullString
-		if e = rows.Scan(&p.ID, &p.Name, &p.Version, &p.Public, &p.Mine, &song, &p.Category, &p.Label); e != nil {
+		if e = rows.Scan(&p.ID, &p.Name, &p.Version, &p.Public, &p.Mine, &song, &p.Category, &p.Label, &p.Liked); e != nil {
 			return out, e
 		}
 		n := len(out.Playlists)

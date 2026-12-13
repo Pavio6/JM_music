@@ -94,7 +94,6 @@ function Listen({ logout }: { logout: () => void }) {
   } as const;
   const [field, setField] = useState<keyof typeof fields>("all");
   const filtered = !!artist || !!album || !!query;
-  const following = personal.data.data?.artists.some((a) => a.id === artist);
   const [audio] = useState(() => new Audio());
   const listen = useListening(audio);
   const [playing, setPlaying] = useState(false);
@@ -115,7 +114,7 @@ function Listen({ logout }: { logout: () => void }) {
     queryFn: () => unwrap(api.GET("/search")),
   });
   const results = useQuery({
-    queryKey: ["search", query, field, artist, album],
+    queryKey: ["catalog", "search", query, field, artist, album],
     enabled: filtered,
     queryFn: ({ signal }) =>
       unwrap(
@@ -166,7 +165,7 @@ function Listen({ logout }: { logout: () => void }) {
   const recent = new Set(tracks.map((s) => s.id));
   const ids = [...new Set(queue?.ids)].join(",");
   const restored = useQuery({
-    queryKey: ["queue-tracks", ids],
+    queryKey: ["catalog", "queue-tracks", ids],
     enabled: !!ids,
     queryFn: ({ signal }) =>
       unwrap(api.GET("/search", { params: { query: { ids } }, signal })),
@@ -556,10 +555,16 @@ function Listen({ logout }: { logout: () => void }) {
                   {artist && (
                     <button
                       disabled={personal.busy || !personal.data.data}
-                      aria-pressed={following}
-                      onClick={() => void personal.favorite("artist", artist)}
+                      aria-pressed={featured.artistFollowed}
+                      onClick={() =>
+                        void personal.favorite(
+                          "artist",
+                          artist,
+                          featured.artistFollowed,
+                        )
+                      }
                     >
-                      {t(following ? "Unfollow" : "Follow")}
+                      {t(featured.artistFollowed ? "Unfollow" : "Follow")}
                     </button>
                   )}
                   {album && (

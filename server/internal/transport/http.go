@@ -254,7 +254,7 @@ func (h handler) songs(c *gin.Context, owner, q string, ids []string, f catalog.
 	rows, e := h.library.Songs(c.Request.Context(), owner, q, ids, f)
 	songs := make([]Song, len(rows))
 	for i, v := range rows {
-		songs[i] = Song{Id: v.ID, Name: v.Name, Artist: v.Artist, Album: v.Album, ArtistId: v.ArtistID, AlbumId: v.AlbumID, Cover: v.Cover, DurationMs: int(v.DurationMs), Status: v.Status, Video: v.VideoID.Valid && (v.VideoVisible || owner != ""), Downloadable: v.Downloadable}
+		songs[i] = Song{Liked: v.LikedSong.Valid, ArtistFollowed: v.FollowedArtist.Valid, Id: v.ID, Name: v.Name, Artist: v.Artist, Album: v.Album, ArtistId: v.ArtistID, AlbumId: v.AlbumID, Cover: v.Cover, DurationMs: int(v.DurationMs), Status: v.Status, Video: v.VideoID.Valid && (v.VideoVisible || owner != ""), Downloadable: v.Downloadable}
 	}
 	respond(c, 200, songs, e)
 }
@@ -271,7 +271,7 @@ func (h handler) Search(c *gin.Context, p SearchParams) {
 		}
 		ids = strings.Split(*p.Ids, ",")
 	}
-	var f catalog.Search
+	f := catalog.Search{Viewer: actor(c).ID}
 	if p.Field != nil {
 		f.Field = string(*p.Field)
 	}

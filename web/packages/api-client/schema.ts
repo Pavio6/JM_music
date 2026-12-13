@@ -841,6 +841,8 @@ export interface components {
             album: string;
             artistId: string;
             albumId: string;
+            liked: boolean;
+            artistFollowed: boolean;
             cover: string;
             status: string;
             durationMs: number;
@@ -937,6 +939,7 @@ export interface components {
             public: boolean;
             id: string;
             mine: boolean;
+            liked: boolean;
             label?: string;
         };
         MediaStart: {

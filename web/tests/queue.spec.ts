@@ -72,6 +72,42 @@ async function openQueue(page: Page, names: string[], failure?: number) {
   await page.waitForFunction(() => window.sample.currentTime > 0);
   return writes;
 }
+test("unlike a queued track outside the first hundred favorites", async ({
+  page,
+}) => {
+  await openQueue(page, ["a"]);
+  const song = {
+    id: "a".repeat(32),
+    name: "Older",
+    artist: "Demo",
+    album: "Demo",
+    cover: "data:,",
+    durationMs: 24000,
+    liked: true,
+  };
+  const favorites = Array.from({ length: 100 }, (_, n) =>
+    n.toString(16).padStart(32, "0"),
+  );
+  await page.route("**/me/library", (r) =>
+    r.fulfill({
+      json: { favorites, artists: [], playlists: [], topArtists: [], hot: [] },
+    }),
+  );
+  await page.route("**/api/v1/search*", (r) => r.fulfill({ json: [song] }));
+  await page.route("**/me/favorites/song/" + song.id, (r) => {
+    song.liked = r.request().method() !== "DELETE";
+    return r.fulfill({ status: 204 });
+  });
+  await page.reload();
+  await page
+    .getByRole("button", { name: "Unlike", exact: true })
+    .click({ timeout: 5000 });
+  const like = page.getByRole("button", { name: "Like", exact: true });
+  await expect(like).toBeEnabled();
+  expect(song.liked).toBe(false);
+  await page.reload();
+  await expect(like).toBeEnabled();
+});
 for (const removed of [0, 1]) {
   test(`removing duplicate at position ${removed} while paused`, async ({
     page,

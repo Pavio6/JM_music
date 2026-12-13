@@ -120,7 +120,9 @@ user.call("/search?field=bad", expect=400)
 for _ in range(2):
     user.call(artist_path, {}, "PUT", 204)
 assert [a["id"] for a in user.call("/me/library")["artists"]].count(artist["id"]) == 1
+assert user.call("/search?ids=" + song)[0]["artistFollowed"]
 user.call(artist_path, method="DELETE", expect=204)
+assert not user.call("/search?ids=" + song)[0]["artistFollowed"]
 grant = user.call(path, {})
 with urlopen(Request(grant["url"], headers={"Range": "bytes=0-3"})) as res:
     assert res.status == 206 and res.read() == b"RIFF"
@@ -137,6 +139,17 @@ playlist = {"name": name, "ids": [song, song], "version": 0, "public": False}
 user.call(endpoint, playlist, "PUT", 204)
 user.call(endpoint, playlist, "PUT", 409)
 second = Site("listener", "second")
+assert (
+    user.call("/search?ids=" + song)[0]["liked"]
+    and not second.call("/search?ids=" + song)[0]["liked"]
+)
+pl_fav = "/me/favorites/playlist/" + pl
+user.call(pl_fav, {}, "PUT", 204)
+assert next(p for p in user.call("/me/library")["playlists"] if p["id"] == pl)["liked"]
+user.call(pl_fav, method="DELETE", expect=204)
+assert not next(p for p in user.call("/me/library")["playlists"] if p["id"] == pl)[
+    "liked"
+]
 assert not any(p["id"] == pl for p in second.call("/me/library")["playlists"])
 start = "/me/starts/" + uuid.uuid4().hex
 for _ in range(2):
@@ -161,6 +174,7 @@ assert snapshot["recent"][0] == song and snapshot["favorites"].count(song) == 1
 assert snapshot["topArtists"]
 assert snapshot["todayMs"] >= 12000 and song not in snapshot["releases"]
 user.call(fav, method="DELETE", expect=204)
+assert not user.call("/search?ids=" + song)[0]["liked"]
 old = user.call("/me/queue")
 q = dict(old, ids=[song, song], current=1)
 saved = user.call("/me/queue", q, "PUT")
