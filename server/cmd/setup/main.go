@@ -34,10 +34,14 @@ func main() {
 	if !*seed {
 		return
 	}
-	for role, env := range map[string]string{"admin": "ADMIN_PASSWORD", "listener": "LISTENER_PASSWORD"} {
+	for name, env := range map[string]string{"admin": "ADMIN_PASSWORD", "listener": "LISTENER_PASSWORD", "second": "SECOND_PASSWORD"} {
+		role := name
+		if name == "second" {
+			role = "listener"
+		}
 		hash, err := bcrypt.GenerateFromPassword([]byte(app.Required(env)), bcrypt.DefaultCost)
 		check(err)
-		_, err = r.DB.ExecContext(ctx, `INSERT INTO accounts(id,name,role,password_hash) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE id=id`, platform.ID(), role, role, hash)
+		_, err = r.DB.ExecContext(ctx, `INSERT INTO accounts(id,name,role,password_hash) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE id=id`, platform.ID(), name, role, hash)
 		check(err)
 	}
 }

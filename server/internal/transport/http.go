@@ -14,6 +14,7 @@ import (
 	"github.com/Pavio6/JM_music/server/internal/app"
 	"github.com/Pavio6/JM_music/server/internal/modules/catalog"
 	"github.com/Pavio6/JM_music/server/internal/modules/catalog/store"
+	"github.com/Pavio6/JM_music/server/internal/modules/community"
 	"github.com/Pavio6/JM_music/server/internal/modules/identity"
 	"github.com/Pavio6/JM_music/server/internal/modules/library"
 	"github.com/Pavio6/JM_music/server/internal/modules/media"
@@ -29,12 +30,13 @@ type handler struct {
 	media        media.Service
 	queues       playback.Service
 	collections  library.Service
+	social       community.Service
 	role, origin string
 }
 
 // Router binds the site role to a dedicated listener, never to a client-supplied header.
 func Router(r app.Resources, admin bool) http.Handler {
-	h := handler{collections: library.Service{DB: r.DB}, auth: identity.Service{DB: r.DB, Cache: r.Cache}, library: catalog.Service{DB: r.DB, Objects: r.Objects, Queries: store.New(r.DB)}, media: media.Service{DB: r.DB, Objects: r.Objects}, queues: playback.Service{DB: r.DB}, role: "listener", origin: "http://127.0.0.1:5173"}
+	h := handler{social: community.Service{DB: r.DB}, collections: library.Service{DB: r.DB}, auth: identity.Service{DB: r.DB, Cache: r.Cache}, library: catalog.Service{DB: r.DB, Objects: r.Objects, Queries: store.New(r.DB)}, media: media.Service{DB: r.DB, Objects: r.Objects}, queues: playback.Service{DB: r.DB}, role: "listener", origin: "http://127.0.0.1:5173"}
 	if admin {
 		h.role = "admin"
 		h.origin = "http://localhost:5174"
@@ -80,7 +82,11 @@ func (h handler) guard(c *gin.Context) {
 	c.Set("requestID", platform.ID())
 	c.Header("Cache-Control", "no-store")
 	c.Header("X-Content-Type-Options", "nosniff")
-	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
+	timeout := 10 * time.Second
+	if c.FullPath() == "/api/v1/me/events" {
+		timeout = 30 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), timeout)
 	defer cancel()
 	c.Request = c.Request.WithContext(ctx)
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 32768)
@@ -91,7 +97,7 @@ func (h handler) guard(c *gin.Context) {
 		return
 	}
 	write := c.Request.Method != "GET"
-	if write && c.GetHeader("Origin") != h.origin {
+	if (write || path == "/me/events") && c.GetHeader("Origin") != h.origin {
 		fail(c, platform.ErrForbidden)
 		return
 	}

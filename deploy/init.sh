@@ -17,4 +17,7 @@ ADMIN_PASSWORD=$(openssl rand -hex 12)
 LISTENER_PASSWORD=$(openssl rand -hex 12)
 EOF
 fi
+if ! grep -q '^SECOND_PASSWORD=' .env; then
+  printf '\nSECOND_PASSWORD=%s\n' "$(openssl rand -hex 12)" >> .env
+fi
 docker compose --env-file .env -f deploy/compose.yaml up -d --wait

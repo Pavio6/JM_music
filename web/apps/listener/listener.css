@@ -438,6 +438,46 @@ footer {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.contacts {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) 2fr;
+  gap: 18px;
+  align-items: start;
+}
+.card {
+  background: var(--panel);
+  padding: 20px;
+  border-radius: 16px;
+  margin-block: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.card label {
+  margin-bottom: 14px;
+}
+.card input[type="checkbox"] {
+  width: 18px;
+  accent-color: var(--accent);
+  margin-right: 10px;
+}
+.card article {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.bubble,
+.card blockquote {
+  background: var(--line);
+  padding: 12px 16px;
+  max-width: 80%;
+  width: fit-content;
+  margin: 12px 0;
+  border-radius: 18px 18px 18px 4px;
+}
+.bubble.mine {
+  margin-left: auto;
+  border-radius: 18px 18px 4px 18px;
+  border: 1px solid var(--accent);
+}
 @media (max-width: 1050px) {
   .shell {
     --rail: 78px;
@@ -473,12 +513,19 @@ footer {
     display: none;
   }
   .shell nav {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     margin: 0;
   }
   .shell aside nav a {
     font-size: 14px;
     gap: 8px;
+  }
+  .contacts {
+    display: block;
+  }
+  .shell aside nav a {
+    font-size: 0;
+    gap: 0;
   }
   .discover header {
     flex-wrap: wrap;

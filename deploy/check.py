@@ -11,7 +11,8 @@ from urllib.request import Request, urlopen
 
 
 class Site:
-    def __init__(self, role):
+    def __init__(self, role, name=None):
+        name = name or role
         self.url = (
             "http://127.0.0.1:" + ("8083" if role == "admin" else "8082") + "/api/v1"
         )
@@ -24,7 +25,7 @@ class Site:
         prefix = "/admin" if role == "admin" else ""
         session = self.call(
             prefix + "/sessions",
-            {"name": role, "password": os.environ[role.upper() + "_PASSWORD"]},
+            {"name": name, "password": os.environ[name.upper() + "_PASSWORD"]},
         )
         self.headers["X-CSRF-Token"] = session["csrf"]
         assert session["role"] == role
@@ -107,6 +108,11 @@ for _ in range(2):
 playlist = {"name": name, "ids": [song, song], "version": 0, "public": False}
 user.call(endpoint, playlist, "PUT", 204)
 user.call(endpoint, playlist, "PUT", 409)
+second = Site("listener", "second")
+assert not any(p["id"] == pl for p in second.call("/me/library")["playlists"])
+second.call(endpoint, dict(playlist, version=1), "PUT", 409)
+second.call("/me/favorites/playlist/" + pl, {}, "PUT", 404)
+second.call(endpoint + "?version=1", method="DELETE", expect=409)
 user.call(endpoint, dict(playlist, version=1, ids=[uuid.uuid4().hex]), "PUT", 400)
 assert next(p for p in user.call("/me/library")["playlists"] if p["id"] == pl)[
     "ids"
@@ -130,7 +136,63 @@ user.call("/me/queue", dict(old, version=saved["version"]), "PUT")
 csrf = user.headers.pop("X-CSRF-Token")
 user.call(path, {}, expect=403)
 user.headers["X-CSRF-Token"] = csrf
-for client in [admin, user]:
+admin.call("/me/community", expect=403)
+user.call("/me/events", expect=426)
+origin = user.headers.pop("Origin")
+user.call("/me/events", expect=403)
+user.headers["Origin"] = origin
+comment_path = "/me/comments/" + song
+user.call(comment_path, {"text": name, "parent": ""}, expect=204)
+comment = second.call(comment_path)[0]
+likes = "/me/likes/" + comment["id"]
+for _ in range(2):
+    second.call(likes, {}, "PUT", 204)
+assert user.call(comment_path)[0]["likes"] == 1
+second.call(comment_path, {"text": "Reply", "parent": comment["id"]}, expect=204)
+assert user.call(comment_path)[0]["parent"] == name
+feedback = "/me/feedback/" + uuid.uuid4().hex
+user.call(feedback, {"text": name}, "PUT", 204)
+second.call(feedback, method="DELETE", expect=404)
+assert not any(t["text"] == name for t in second.call("/me/community")["feedback"])
+user.call(feedback, method="DELETE", expect=204)
+profiles = [c.call("/me/community")["me"] for c in [user, second]]
+pair = [user, second]
+try:
+    for client, alias in zip(pair, ["North", "South"]):
+        client.call(
+            "/me/profile",
+            dict(alias=alias, bio="", public=True, inbox=False),
+            "PUT",
+            204,
+        )
+    peer = profiles[1]["id"]
+    me = profiles[0]["id"]
+    send = "/me/conversations/" + peer
+    receive = "/me/conversations/" + me
+    msg = dict(id=uuid.uuid4().hex, text=name)
+    user.call(send, msg, expect=403)
+    second.call(
+        "/me/profile", dict(alias="South", bio="", public=True, inbox=True), "PUT", 204
+    )
+    user.call("/me/follows/" + peer, {}, "PUT", 204)
+    assert any(
+        p["id"] == me and p["follower"] for p in second.call("/me/community")["people"]
+    )
+    for _ in range(2):
+        user.call(send, msg, expect=204)
+    user.call(send, dict(msg, text="Different"), expect=409)
+    assert sum(m["id"] == msg["id"] for m in second.call(receive)) == 1
+    command = "/me/messages/" + msg["id"]
+    second.call(command, method="DELETE", expect=404)
+    second.call(command, {}, "PUT", 204)
+    assert user.call(send)[0]["read"]
+    user.call(command, method="DELETE", expect=204)
+    assert second.call(receive)[0]["text"] == "" and second.call(receive)[0]["recalled"]
+    user.call("/me/follows/" + peer, method="DELETE", expect=204)
+finally:
+    for client, profile in zip(pair, profiles):
+        client.call("/me/profile", profile, "PUT", 204)
+for client in [admin, user, second]:
     previous = client.headers["Cookie"]
     client.call("/me", method="DELETE", expect=204)
     client.headers["Cookie"] = previous
