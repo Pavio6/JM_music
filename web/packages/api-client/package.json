@@ -1,0 +1,6 @@
+{
+  "name": "@jm/api-client",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts"
+}

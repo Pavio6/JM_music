@@ -1,0 +1,34 @@
+name: CodeQL
+on:
+  push:
+    branches: [main, refactor/go-react]
+  pull_request:
+    paths: ['server/**','web/**','.github/workflows/**']
+  schedule:
+    - cron: '20 3 * * 1'
+permissions:
+  contents: read
+  security-events: write
+  actions: read
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [go, javascript-typescript]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        if: matrix.language == 'go'
+        with: {go-version-file: server/go.mod, cache-dependency-path: server/go.sum}
+      - uses: github/codeql-action/init@89716f1c7b395d312f59b6b513cd0a36c87abca5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.language == 'go' && 'manual' || 'none' }}
+      - if: matrix.language == 'go'
+        working-directory: server
+        run: go build ./...
+      - uses: github/codeql-action/analyze@89716f1c7b395d312f59b6b513cd0a36c87abca5

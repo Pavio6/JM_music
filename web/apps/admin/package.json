@@ -1,0 +1,13 @@
+{
+  "name": "@jm/admin",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host localhost --port 5174 --strictPort",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@jm/ui": "workspace:*",
+    "@jm/api-client": "workspace:*"
+  }
+}

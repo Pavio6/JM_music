@@ -1,0 +1,16 @@
+name: Engineering task or feature
+description: Propose a single deliverable with a verification plan.
+labels: ['status:triage']
+body:
+  - type: textarea
+    id: goal
+    attributes: {label: Goal and scope}
+    validations: {required: true}
+  - type: textarea
+    id: criteria
+    attributes: {label: Acceptance criteria}
+    validations: {required: true}
+  - type: textarea
+    id: verify
+    attributes: {label: Verification plan}
+    validations: {required: true}

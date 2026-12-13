@@ -1,0 +1,256 @@
+import { useState, useEffect, type ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AudioLines, Languages, LogOut, Moon, Sun } from "lucide-react";
+import { api, unwrap, setSession, type Session } from "../api-client";
+import { initReactI18next, useTranslation } from "react-i18next";
+import i18n from "i18next";
+import "./theme.css";
+
+const cache = new QueryClient({
+  defaultOptions: { queries: { retry: 1, staleTime: 30000 } },
+});
+void i18n.use(initReactI18next).init({
+  lng: localStorage.language || "en",
+  fallbackLng: "en",
+  resources: {
+    en: { translation: {} },
+    zh: {
+      translation: {
+        "Sign in": "登录",
+        Account: "账号",
+        Password: "密码",
+        "Sign in to listen": "登录，开始聆听",
+        "Welcome to Studio": "登录音乐工作台",
+        "Could not sign in. Check the account and try again.":
+          "登录失败，请核对账号后重试。",
+        Discover: "发现",
+        Queue: "播放队列",
+        "Search songs, artists or albums": "搜索歌曲、歌手或专辑",
+        "Now playing": "正在播放",
+        "New releases": "最新发布",
+        "Listen now": "立即播放",
+        "Search results": "搜索结果",
+        "No matches": "没有找到歌曲",
+        Play: "播放",
+        Pause: "暂停",
+        "Sign out": "退出登录",
+        "Your queue is empty": "队列为空",
+        "No releases yet": "暂时没有新歌",
+        "Start by publishing a track in Studio.": "先在工作台发布歌曲。",
+        Album: "专辑",
+        Artist: "歌手",
+        Track: "歌曲",
+        "Create draft": "创建草稿",
+        Playlist: "歌单",
+        "Play all": "播放全部",
+        Publish: "发布",
+        Preview: "试听",
+        Catalog: "音乐库",
+        "Add artist": "添加歌手",
+        "Add album": "添加专辑",
+        "New track": "新建歌曲",
+        "Track title": "歌曲名称",
+        Save: "保存",
+        Cancel: "取消",
+        Close: "关闭",
+        Next: "下一首",
+        Previous: "上一首",
+        "No lyrics": "暂无歌词",
+        Audio: "音频",
+        Cover: "封面",
+        Lyrics: "歌词",
+        Choose: "请选择",
+        Published: "已发布",
+        Draft: "草稿",
+        "Verifying files…": "正在校验文件…",
+        "Invalid audio file": "音频文件无效。",
+        "Invalid cover file": "封面文件无效。",
+        "Invalid lyrics file": "歌词文件无效。",
+        Reload: "重新加载",
+        "Playback failed. Try again.": "播放失败，请重试。",
+        "Queue changed. Reload to sync.": "队列有变更，请刷新同步。",
+        "Could not save queue. Try again.": "播放队列保存失败，请重试。",
+        "Load failed": "加载失败",
+        "No track selected": "还未选择歌曲",
+        "All tracks": "全部歌曲",
+        "Choose a track to begin": "选择歌曲开始播放",
+        Refresh: "刷新",
+        "Save failed. Check the fields and try again.":
+          "保存失败，请检查输入并重试。",
+      },
+    },
+  },
+  interpolation: { escapeValue: false },
+});
+export function Brand({ studio = false }) {
+  return (
+    <strong className="brand">
+      <AudioLines size={29} strokeWidth={2.6} />
+      JM {studio ? "Studio" : "Music"}
+    </strong>
+  );
+}
+export function Tools({ logout }: { logout?: () => void }) {
+  const { t, i18n } = useTranslation();
+  const [dark, setDark] = useState(
+    localStorage.theme
+      ? localStorage.theme === "dark"
+      : location.port !== "5174",
+  );
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    document.documentElement.lang = i18n.language;
+  }, [dark, i18n, i18n.language]);
+  return (
+    <div className="tools">
+      <button
+        aria-label="Language"
+        onClick={() => {
+          localStorage.language = i18n.language === "en" ? "zh" : "en";
+          void i18n.changeLanguage(localStorage.language);
+        }}
+      >
+        <Languages />
+      </button>
+      <button
+        aria-label="Theme"
+        onClick={() => {
+          localStorage.theme = dark ? "light" : "dark";
+          setDark(!dark);
+        }}
+      >
+        {dark ? <Sun /> : <Moon />}
+      </button>
+      {logout && (
+        <button aria-label={t("Sign out")} onClick={logout}>
+          <LogOut />
+        </button>
+      )}
+    </div>
+  );
+}
+export function Access({
+  studio = false,
+  children,
+}: {
+  studio?: boolean;
+  children: (logout: () => void) => ReactNode;
+}) {
+  const { t } = useTranslation();
+  const [user, setUser] = useState<Session | null>();
+  const [error, setError] = useState(false);
+  const [busy, setBusy] = useState(false);
+  function clear() {
+    setSession();
+    setUser(null);
+    setError(false);
+    cache.clear();
+  }
+  function accept(u: Session) {
+    setSession(u);
+    setUser(u);
+  }
+  useEffect(() => {
+    window.addEventListener("session-expired", clear);
+    void unwrap(api.GET("/me")).then(accept, (e) => {
+      if (e instanceof Error && e.message === "unauthorized") clear();
+      else setError(true);
+    });
+    return () => window.removeEventListener("session-expired", clear);
+  }, []);
+  if (user === undefined)
+    return (
+      <main className="login">
+        <Brand studio={studio} />
+        {error && (
+          <p role="alert">
+            {t("Load failed")}{" "}
+            <button onClick={() => location.reload()}>{t("Reload")}</button>
+          </p>
+        )}
+      </main>
+    );
+  if (user)
+    return (
+      <QueryClientProvider client={cache}>
+        {children(() => {
+          void unwrap(api.DELETE("/me")).then(clear, (e) => {
+            // The expiry event already signed us out; do not show a login error.
+            if (!(e instanceof Error && e.message === "unauthorized"))
+              setError(true);
+          });
+        })}
+        {error && <p role="alert">{t("Load failed")}</p>}
+      </QueryClientProvider>
+    );
+  return (
+    <main className="login">
+      <div className="print" aria-hidden="true">
+        <div className="disc" />
+        <div className="stamp">
+          JM<span>01</span>
+        </div>
+        <small>SOUND STUDIES ∙ VOL. 01</small>
+      </div>
+      <section>
+        <Tools />
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            setError(false);
+            const f = new FormData(e.currentTarget);
+            const body = {
+              name: String(f.get("name")),
+              password: String(f.get("password")),
+            };
+            try {
+              accept(
+                await unwrap(
+                  api.POST(studio ? "/admin/sessions" : "/sessions", { body }),
+                ),
+              );
+            } catch {
+              setError(true);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <Brand studio={studio} />
+          <h1>{t(studio ? "Welcome to Studio" : "Sign in to listen")}</h1>
+          <label>
+            {t("Account")}
+            <input
+              required
+              autoComplete="username"
+              defaultValue={studio ? "admin" : "listener"}
+              name="name"
+            />
+          </label>
+          <label>
+            {t("Password")}
+            <input
+              required
+              autoComplete="current-password"
+              type="password"
+              name="password"
+            />
+          </label>
+          {error && (
+            <p role="alert">
+              {t("Could not sign in. Check the account and try again.")}
+            </p>
+          )}
+          <button disabled={busy} className="primary">
+            {t("Sign in")}
+          </button>
+        </form>
+      </section>
+    </main>
+  );
+}
+export function time(seconds: number) {
+  if (!Number.isFinite(seconds)) return "0:00";
+  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+}

@@ -1,0 +1,20 @@
+name: Bug report
+description: Report a reproducible non-sensitive defect. Use private reporting for security issues.
+labels: ['type:bug','status:triage']
+body:
+  - type: textarea
+    id: context
+    attributes: {label: Impact and environment, description: 'Include commit, OS, browser and affected area. Remove personal information.'}
+    validations: {required: true}
+  - type: textarea
+    id: steps
+    attributes: {label: Steps to reproduce}
+    validations: {required: true}
+  - type: textarea
+    id: result
+    attributes: {label: Expected and actual behavior}
+    validations: {required: true}
+  - type: textarea
+    id: acceptance
+    attributes: {label: Acceptance criteria}
+    validations: {required: true}

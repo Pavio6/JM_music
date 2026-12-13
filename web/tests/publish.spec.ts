@@ -1,0 +1,140 @@
+import { test, expect, type Page } from "@playwright/test";
+
+async function signIn(page: Page, studio = false) {
+  await page.goto(studio ? "http://localhost:5174" : "http://127.0.0.1:5173");
+  await page
+    .getByLabel("Password")
+    .fill(process.env[studio ? "ADMIN_PASSWORD" : "LISTENER_PASSWORD"]!);
+  await page.getByRole("button", { name: "Sign in" }).click();
+}
+
+test("session lookup failure offers retry instead of requesting credentials", async ({
+  page,
+}) => {
+  await page.route(
+    "**/api/v1/me",
+    (route) => route.fulfill({ status: 502, body: "" }),
+    { times: 1 },
+  );
+  await page.goto("http://127.0.0.1:5173");
+  await expect(page.getByRole("alert")).toContainText("Load failed");
+  await expect(page.getByLabel("Password")).toHaveCount(0);
+  await page.getByRole("button", { name: "Reload" }).click();
+  await expect(page.getByLabel("Password")).toBeVisible();
+});
+
+test("publish, search, play across navigation and restore a paused queue", async ({
+  page,
+  context,
+}, testInfo) => {
+  const title = "Orbit " + Date.now().toString().slice(-7);
+  const shot = (p: Page, name: string) =>
+    p.screenshot({ path: testInfo.outputPath(`${name}.png`) });
+  await signIn(page, true);
+  await page
+    .getByRole("textbox", { name: "Add artist" })
+    .fill("Neon Atlas " + title);
+  await page.getByRole("button", { name: "Add artist" }).click();
+  await page
+    .getByRole("textbox", { name: "Add album" })
+    .fill("After the Solstice");
+  await page.getByRole("button", { name: "Add album" }).click();
+  await page.getByLabel("Track title").fill(title);
+  for (const [field, ext] of [
+    ["audio", "wav"],
+    ["cover", "png"],
+    ["lyrics", "lrc"],
+  ])
+    await page
+      .locator(`input[name=${field}]`)
+      .setInputFiles(`../.local/sample/orbit.${ext}`);
+  await shot(page, "publish");
+  await page.getByRole("button", { name: "Create draft" }).click();
+  await expect(page.getByLabel("Track title")).toBeDisabled();
+  const row = page.locator("article").filter({ hasText: title });
+  await row.getByRole("button", { name: "Preview" }).click();
+  await expect
+    .poll(() =>
+      page
+        .locator("audio")
+        .evaluate((el) => (el as HTMLAudioElement).currentTime),
+    )
+    .toBeGreaterThan(0);
+  await page
+    .locator("audio")
+    .evaluate((el) => (el as HTMLAudioElement).pause());
+  await shot(page, "studio");
+  await row.getByRole("button", { name: "Publish" }).click();
+  await expect(row).toContainText("Published");
+  const listener = await context.newPage();
+  await signIn(listener);
+  await expect(listener.locator(".hero")).toContainText(title);
+  await shot(listener, "home");
+  await listener.locator('a[href="/playlists/latest"]').click();
+  await expect(
+    listener.getByRole("button", { name: "Play all" }),
+  ).toBeVisible();
+  await shot(listener, "collection");
+  const search = listener.getByRole("searchbox");
+  await search.fill(title);
+  await search.press("Enter");
+  await expect(listener).toHaveURL(/search/);
+  await listener.locator(".track").filter({ hasText: title }).click();
+  const position = () =>
+    listener
+      .locator("footer input[type=range]")
+      .first()
+      .evaluate((el) => Number((el as HTMLInputElement).value));
+  await expect.poll(position).toBeGreaterThan(0);
+  const before = await position();
+  await listener.locator('nav a[href="/queue"]').click();
+  await expect(listener).toHaveURL(/queue/);
+  await expect.poll(position).toBeGreaterThan(before);
+  await listener.getByRole("button", { name: "Pause", exact: true }).click();
+  const pausedAt = await position();
+  // Advance browser time only; this must trigger a new grant without restarting the song.
+  await listener.clock.setFixedTime(new Date(Date.now() + 16 * 60 * 1000));
+  const renewal = listener.waitForResponse(
+    (r) => r.url().endsWith("/playback-grants") && r.status() === 200,
+  );
+  await listener.getByRole("button", { name: "Play", exact: true }).click();
+  await renewal;
+  await expect.poll(position).toBeGreaterThan(pausedAt);
+  await listener.getByRole("button", { name: "Now playing" }).click();
+  await expect(listener.getByRole("dialog")).toContainText("Final movement");
+  await shot(listener, "player");
+  await listener.keyboard.press("Escape");
+  await listener.reload();
+  await expect(listener.locator("footer")).toContainText(title);
+  await expect(
+    listener.getByRole("button", { name: "Play", exact: true }),
+  ).toBeVisible();
+  for (const width of [360, 390, 768, 1024, 1440]) {
+    await listener.setViewportSize({ width, height: 820 });
+    await expect
+      .poll(() => listener.evaluate(() => document.documentElement.scrollWidth))
+      .toBeLessThanOrEqual(width);
+    if (width === 390) await shot(listener, "mobile");
+  }
+  await listener.setViewportSize({ width: 1440, height: 820 });
+  // Simulate one unavailable older song without changing the persisted queue.
+  await listener.route(
+    "**/api/v1/me/queue",
+    async (route) => {
+      const response = await route.fetch();
+      const queue = await response.json();
+      queue.ids.push("0".repeat(32));
+      await route.fulfill({ response, json: queue });
+    },
+    { times: 1 },
+  );
+  await listener.reload();
+  await expect(listener.getByRole("alert")).toContainText("Load failed");
+  await expect(listener.locator("footer")).toContainText(title);
+  await expect(
+    listener.getByRole("button", { name: "Next", exact: true }),
+  ).toBeDisabled();
+  await expect(
+    listener.locator(".track").filter({ hasText: title }),
+  ).toBeDisabled();
+});
