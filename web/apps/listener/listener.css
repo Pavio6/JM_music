@@ -1,0 +1,479 @@
+.shell {
+  --rail: 212px;
+  --dock: 96px;
+}
+.shell aside {
+  width: var(--rail);
+  position: fixed;
+  inset: 0 auto var(--dock) 0;
+  padding: 28px 19px;
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 25px;
+}
+.shell nav {
+  display: grid;
+  gap: 6px;
+  margin-top: 20px;
+}
+.shell nav a {
+  padding: 12px 14px;
+  color: var(--sub);
+  justify-content: flex-start;
+  font-weight: 560;
+  border-radius: 10px;
+}
+.shell a.active {
+  background: var(--panel);
+  color: var(--accent);
+}
+.shell nav small {
+  margin-left: auto;
+}
+.side-print {
+  margin-top: auto;
+  height: 120px;
+  border-radius: 10px;
+}
+.shell aside > small {
+  font-size: 11px;
+  letter-spacing: 0.18em;
+}
+.discover {
+  margin-left: var(--rail);
+  max-width: 1560px;
+  padding: 0 4vw calc(var(--dock) + 40px);
+}
+.discover header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 88px;
+  gap: 12px;
+}
+.discover header .brand {
+  display: none;
+}
+.discover header form {
+  display: flex;
+  align-items: center;
+  position: relative;
+  width: min(480px, 100%);
+}
+.discover header form svg {
+  position: absolute;
+  left: 15px;
+  width: 18px;
+  color: var(--sub);
+}
+.discover input[type="search"] {
+  padding: 12px 50px 12px 44px;
+  border-radius: 24px;
+  background: var(--panel);
+  font-size: 14px;
+}
+.discover kbd {
+  position: absolute;
+  right: 14px;
+  color: var(--sub);
+  font-size: 12px;
+}
+.hero {
+  isolation: isolate;
+  position: relative;
+  min-height: 315px;
+  border-radius: 19px;
+  background: #37294d;
+  color: white;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 36px 5%;
+}
+.wash,
+.wash:after {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: 50%;
+  z-index: -1;
+}
+.wash {
+  filter: blur(40px);
+  transform: scale(1.2);
+  opacity: 0.85;
+}
+.wash:after {
+  content: "";
+  background: linear-gradient(90deg, #121119ed, #15141b88 47%, transparent);
+}
+.info {
+  width: 54%;
+  z-index: 1;
+}
+.info span {
+  font-size: 11px;
+  font-weight: 730;
+  letter-spacing: 0.19em;
+}
+.info h1 {
+  font-size: clamp(37px, 4.2vw, 64px);
+  line-height: 1.02;
+  margin: 16px 0 10px;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.info p {
+  opacity: 0.9;
+  margin-bottom: 26px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.info button {
+  border-radius: 28px;
+  background: #b8f36b;
+  color: #121810;
+}
+.sleeve {
+  width: min(30%, 290px);
+  aspect-ratio: 1;
+  position: relative;
+  right: 8%;
+  transform: rotate(5deg);
+}
+.sleeve:before {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  width: 99%;
+  height: 99%;
+  left: 38%;
+  background:
+    radial-gradient(circle, #ddd 2%, #201829 2.5% 18%, transparent 19%),
+    repeating-radial-gradient(#24212b 0 1px, #16141a 2px 3px);
+  box-shadow: 0 15px 38px #100b2470;
+}
+.sleeve img,
+.sleeve .print {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  position: relative;
+  box-shadow: 0 16px 35px #100b246b;
+  border-radius: 7px;
+}
+.collection {
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 4vw, 60px);
+  padding: 24px 0;
+  border-bottom: 1px solid var(--line);
+}
+.collection img {
+  width: min(34%, 260px);
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 14px;
+}
+.collection h1 {
+  margin: 12px 0;
+}
+.collection p {
+  margin-bottom: 20px;
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 30px 0 10px;
+}
+.track {
+  display: grid;
+  grid-template-columns: 32px 50px minmax(0, 1fr) 28% 60px 26px;
+  width: 100%;
+  text-align: left;
+  gap: 14px;
+  padding: 10px 12px;
+}
+.track img,
+.current img {
+  width: 50px;
+  height: 50px;
+  object-fit: cover;
+  border-radius: 7px;
+}
+.track span,
+.track > small,
+.current {
+  color: var(--sub);
+}
+.track small,
+.current small,
+b {
+  display: block;
+}
+.track > svg,
+.controls .primary svg,
+.track > small svg {
+  color: var(--accent);
+}
+.track :is(span, b, small),
+.current :is(b, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.empty,
+.skeleton {
+  height: 90px;
+  padding: 32px;
+  color: var(--sub);
+  background: var(--panel);
+  border-radius: 12px;
+}
+footer {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 2;
+  height: var(--dock);
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  display: grid;
+  grid-template-columns: 1fr minmax(290px, 39%) 1fr;
+  padding: 0 3vw;
+  align-items: center;
+}
+.current {
+  min-width: 0;
+  justify-content: flex-start;
+  text-align: left;
+  color: var(--text);
+}
+.current div {
+  min-width: 0;
+}
+.current > svg {
+  color: var(--sub);
+}
+.volume,
+.progress,
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: center;
+}
+.controls .primary {
+  width: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+.controls .primary svg {
+  color: var(--ink);
+}
+.progress {
+  margin-top: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.progress input {
+  width: 100%;
+  min-width: 0;
+}
+.volume {
+  justify-content: flex-end;
+}
+.volume a {
+  height: 44px;
+  width: 44px;
+  border-radius: 8px;
+}
+.volume input {
+  max-width: 8vw;
+}
+.volume > svg {
+  width: 19px;
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  background: var(--bg);
+}
+.expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 8vh 10vw;
+  gap: 8vw;
+  align-items: center;
+}
+.expanded > button {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+}
+.expanded section {
+  text-align: center;
+}
+.expanded img {
+  width: 100%;
+  max-height: 49vh;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 35px #0003);
+  margin-bottom: 24px;
+}
+.expanded h2 {
+  overflow-wrap: anywhere;
+}
+.expanded .controls {
+  margin-top: 22px;
+}
+.expanded pre {
+  font-family: inherit;
+  font-size: clamp(21px, 2vw, 32px);
+  font-weight: 640;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1050px) {
+  .shell {
+    --rail: 78px;
+  }
+  .shell aside {
+    padding: 28px 10px;
+  }
+  .shell aside :is(.brand, nav a) {
+    font-size: 0;
+    gap: 0;
+    justify-content: center;
+  }
+  .shell aside small,
+  .side-print {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .shell {
+    --rail: 0px;
+    --dock: calc(135px + env(safe-area-inset-bottom));
+  }
+  .shell aside {
+    bottom: 0;
+    top: auto;
+    z-index: 3;
+    display: block;
+    background: var(--panel);
+    padding: 0 12px env(safe-area-inset-bottom);
+    width: 100%;
+  }
+  .shell aside .brand {
+    display: none;
+  }
+  .shell nav {
+    grid-template-columns: 1fr 1fr;
+    margin: 0;
+  }
+  .shell aside nav a {
+    font-size: 14px;
+    gap: 8px;
+  }
+  .discover header {
+    flex-wrap: wrap;
+    padding: 10px 0 18px;
+    gap: 8px;
+  }
+  .discover header .brand {
+    display: flex;
+  }
+  .discover header form {
+    order: 2;
+    width: 100%;
+  }
+  .discover kbd,
+  .track span,
+  .track > svg,
+  .volume,
+  .current > svg {
+    display: none;
+  }
+  .hero {
+    min-height: 240px;
+    padding: 24px 18px;
+  }
+  .info h1 {
+    font-size: 30px;
+  }
+  .info p {
+    font-size: 13px;
+  }
+  .info span {
+    font-size: 9px;
+  }
+  .info button {
+    font-size: 13px;
+    padding: 0 14px;
+  }
+  .sleeve {
+    width: 34%;
+  }
+  .heading {
+    margin: 16px 0 6px;
+  }
+  .track {
+    grid-template-columns: 21px 44px 1fr 40px;
+    gap: 9px;
+    padding: 9px 0;
+  }
+  .track img,
+  .current img {
+    width: 44px;
+    height: 44px;
+  }
+  .track div {
+    min-width: 0;
+  }
+  footer {
+    padding: 0 4vw calc(54px + env(safe-area-inset-bottom));
+    grid-template-columns: 1fr auto;
+  }
+  .current {
+    padding: 0;
+  }
+  .controls {
+    gap: 0;
+  }
+  .controls button {
+    padding: 0;
+    width: 44px;
+  }
+  footer .progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    margin: 0;
+  }
+  footer .progress small {
+    display: none;
+  }
+  .expanded {
+    grid-template-columns: 1fr;
+    padding: 10vh 7vw;
+  }
+  .expanded pre {
+    text-align: center;
+    font-size: 20px;
+  }
+}
