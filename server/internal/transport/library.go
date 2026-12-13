@@ -1,0 +1,36 @@
+package transport
+
+import (
+	"github.com/Pavio6/JM_music/server/internal/modules/library"
+	"github.com/gin-gonic/gin"
+)
+
+func (h handler) Library(c *gin.Context) {
+	x, e := h.collections.Snapshot(c.Request.Context(), actor(c).ID)
+	lists := make([]Playlist, len(x.Playlists))
+	for i, p := range x.Playlists {
+		lists[i] = Playlist{Id: p.ID, Ids: p.IDs, Name: p.Name, Version: p.Version, Public: p.Public, Mine: p.Mine}
+	}
+	respond(c, 200, Library{Playlists: lists, Favorites: x.Favorites, Saved: x.Saved, Recent: x.Recent, Top: x.Top, Hot: x.Hot, Rising: x.Rising, Releases: x.Releases, TodayMs: x.TodayMS, AsOf: x.AsOf}, e)
+}
+func (h handler) SavePlaylist(c *gin.Context, id string) {
+	var p PlaylistInput
+	if bind(c, &p) {
+		respond(c, 204, nil, h.collections.Save(c.Request.Context(), actor(c).ID, library.Playlist{ID: id, Name: p.Name, IDs: p.Ids, Public: p.Public, Version: p.Version}))
+	}
+}
+func (h handler) DeletePlaylist(c *gin.Context, id string, p DeletePlaylistParams) {
+	respond(c, 204, nil, h.collections.Delete(c.Request.Context(), actor(c).ID, id, p.Version))
+}
+func (h handler) Favorite(c *gin.Context, kind, id string) {
+	respond(c, 204, nil, h.collections.Favorite(c.Request.Context(), actor(c).ID, kind, id, true))
+}
+func (h handler) Unfavorite(c *gin.Context, kind, id string) {
+	respond(c, 204, nil, h.collections.Favorite(c.Request.Context(), actor(c).ID, kind, id, false))
+}
+func (h handler) RecordListen(c *gin.Context, id string) {
+	var p ListenInput
+	if bind(c, &p) {
+		respond(c, 204, nil, h.collections.Listen(c.Request.Context(), actor(c).ID, id, p.Song, p.ElapsedMs))
+	}
+}

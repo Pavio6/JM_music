@@ -83,6 +83,9 @@ draft = admin.call(
 song = draft["id"]
 path = "/songs/" + song + "/playback-grants"
 user.call(path, {}, expect=404)
+fav = "/me/favorites/song/" + song
+user.call(fav, {}, "PUT", 404)
+admin.call("/me/library", expect=403)
 assert not user.call("/search?ids=" + song)
 assert admin.call(path, {})["url"]
 admin.call("/admin/songs/" + song + "/publish", {}, expect=204)
@@ -97,6 +100,27 @@ try:
     raise AssertionError("Private object publicly accessible")
 except HTTPError as err:
     assert err.code in [403, 404]
+pl = uuid.uuid4().hex
+endpoint = "/me/playlists/" + pl
+for _ in range(2):
+    user.call(fav, {}, "PUT", 204)
+playlist = {"name": name, "ids": [song, song], "version": 0, "public": False}
+user.call(endpoint, playlist, "PUT", 204)
+user.call(endpoint, playlist, "PUT", 409)
+user.call(endpoint, dict(playlist, version=1, ids=[uuid.uuid4().hex]), "PUT", 400)
+assert next(p for p in user.call("/me/library")["playlists"] if p["id"] == pl)[
+    "ids"
+] == [song, song]
+user.call(endpoint, dict(playlist, version=1, ids=[song]), "PUT", 204)
+user.call(endpoint + "?version=1", method="DELETE", expect=409)
+user.call(endpoint + "?version=2", method="DELETE", expect=204)
+event = "/me/listens/" + uuid.uuid4().hex
+for ms in [12000, 12000, 1000]:
+    user.call(event, {"song": song, "elapsedMs": ms}, "PUT", 204)
+snapshot = user.call("/me/library")
+assert snapshot["recent"][0] == song and snapshot["favorites"].count(song) == 1
+assert snapshot["todayMs"] >= 12000 and song not in snapshot["releases"]
+user.call(fav, method="DELETE", expect=204)
 old = user.call("/me/queue")
 q = dict(old, ids=[song, song], current=1)
 saved = user.call("/me/queue", q, "PUT")

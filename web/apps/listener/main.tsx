@@ -10,6 +10,9 @@ import {
   Compass,
   Disc3,
   ListMusic,
+  Library,
+  ListPlus,
+  Trash2,
   Pause,
   Play,
   Repeat,
@@ -23,6 +26,7 @@ import {
 } from "lucide-react";
 import { api, unwrap, grant, type Queue, type Song } from "@jm/api-client";
 import { Access, Brand, time, Tools } from "@jm/ui";
+import { LibraryPanel, Like, useLibrary, useListening } from "./Library";
 import { Lyrics } from "./Lyrics";
 import { advance, type Step } from "./playback";
 import "./listener.css";
@@ -64,10 +68,13 @@ function Listen({ logout }: { logout: () => void }) {
   const { t } = useTranslation();
   const loc = useLocation();
   const navigate = useNavigate();
+  const personal = useLibrary();
+  const shelf = loc.pathname === "/library";
   const queued = loc.pathname === "/queue";
   const collection = loc.pathname === "/playlists/latest";
   const query = new URLSearchParams(loc.search).get("q") || "";
   const [audio] = useState(() => new Audio());
+  const listen = useListening(audio);
   const [playing, setPlaying] = useState(false);
   const [message, setMessage] = useState("");
   const [lyrics, setLyrics] = useState<string | null | undefined>("");
@@ -154,6 +161,7 @@ function Listen({ logout }: { logout: () => void }) {
       const res = await grant(id);
       // A previous selection can finish signing after the user has skipped ahead.
       if (lifetime.signal.aborted || request !== version.current) return;
+      listen(id, renewed);
       source.current = id;
       expires.current = Date.now() + res.expiresIn * 1000;
       // A seek can issue a new Range request after the original grant expired.
@@ -193,7 +201,17 @@ function Listen({ logout }: { logout: () => void }) {
       // Commit shuffle history only after the versioned queue write succeeds.
       setSaved(next);
       setHistory(positions);
-      if (start) void play(next.ids[next.current]);
+      if (
+        !next.ids.length ||
+        (!start && source.current && source.current !== next.ids[next.current])
+      ) {
+        version.current++;
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+        source.current = "";
+        setLyrics("");
+      } else if (start) void play(next.ids[next.current]);
     } catch (e) {
       setMessage(
         e instanceof Error && e.message === "conflict"
@@ -215,6 +233,25 @@ function Listen({ logout }: { logout: () => void }) {
     void save(
       { ...queue, ids: items.map((s) => s.id), current: index },
       positions,
+    );
+  }
+  function editQueue(song: Song, index: number) {
+    if (!queue || pending || incomplete) return;
+    const ids = [...queue.ids];
+    if (!queued) {
+      ids.splice(queue.current + 1, 0, song.id);
+      void save({ ...queue, ids }, [], false);
+      return;
+    }
+    ids.splice(index, 1);
+    const next = Math.max(
+      0,
+      Math.min(ids.length - 1, queue.current - Number(index < queue.current)),
+    );
+    void save(
+      { ...queue, ids, current: next },
+      [],
+      playing && index === queue.current,
     );
   }
   function step(action: Step) {
@@ -304,6 +341,10 @@ function Listen({ logout }: { logout: () => void }) {
             <Compass />
             {t("Discover")}
           </NavLink>
+          <NavLink to="/library" aria-label={t("Library")}>
+            <Library />
+            {t("Library")}
+          </NavLink>
           <NavLink to="/queue">
             <ListMusic />
             {t("Queue")}
@@ -355,119 +396,148 @@ function Listen({ logout }: { logout: () => void }) {
             <button onClick={() => location.reload()}>{t("Reload")}</button>
           </p>
         )}
-        {collection && featured && (
-          <section className="collection">
-            <img src={featured.cover} alt="" />
-            <div>
-              <small>JM MUSIC / {t("Playlist")}</small>
-              <h1>{t("New releases")}</h1>
-              <p>
-                {list.length} ·{" "}
-                {time(list.reduce((n, s) => n + s.durationMs, 0) / 1000)}
-              </p>
+        {(personal.error || personal.data.error) && (
+          <p role="alert">
+            {t(personal.error || "Load failed")}{" "}
+            <button onClick={personal.refresh}>{t("Refresh")}</button>
+          </p>
+        )}
+        {shelf ? (
+          <LibraryPanel
+            library={personal}
+            play={select}
+            disabled={pending || !queue}
+          />
+        ) : (
+          <>
+            {collection && featured && (
+              <section className="collection">
+                <img src={featured.cover} alt="" />
+                <div>
+                  <small>JM MUSIC / {t("Playlist")}</small>
+                  <h1>{t("New releases")}</h1>
+                  <p>
+                    {list.length} ·{" "}
+                    {time(list.reduce((n, s) => n + s.durationMs, 0) / 1000)}
+                  </p>
+                  <button
+                    className="primary"
+                    disabled={!queue || pending}
+                    onClick={() => void select(list, 0)}
+                  >
+                    <Play fill="currentColor" />
+                    {t("Play all")}
+                  </button>
+                </div>
+              </section>
+            )}
+            {!queued && !query && !collection && (
+              <section className="hero">
+                <div
+                  className="wash"
+                  style={
+                    featured
+                      ? { backgroundImage: `url("${featured.cover}")` }
+                      : undefined
+                  }
+                />
+                <div className="info">
+                  <span>JM SELECTS &nbsp; / &nbsp; 01</span>
+                  <h1>{featured?.name || t("Discover")}</h1>
+                  <p>
+                    {featured
+                      ? `${featured.artist} · ${featured.album}`
+                      : t("Start by publishing a track in Studio.")}
+                  </p>
+                  {featured && (
+                    <button
+                      className="primary"
+                      disabled={pending || !queue}
+                      onClick={() => void select(list, 0)}
+                    >
+                      <Play fill="currentColor" />
+                      {t("Listen now")}
+                    </button>
+                  )}
+                </div>
+                <div className="sleeve">
+                  {featured ? (
+                    <img alt="" src={featured.cover} />
+                  ) : (
+                    <div className="print">
+                      <div className="disc" />
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+            <div className="heading">
+              <h2>
+                {!queued && !query && !collection ? (
+                  <NavLink to="/playlists/latest">
+                    {t("New releases")}
+                    <ArrowUpRight />
+                  </NavLink>
+                ) : (
+                  t(queued ? "Queue" : query ? "Search results" : "All tracks")
+                )}
+              </h2>
               <button
-                className="primary"
-                disabled={!queue || pending}
-                onClick={() => void select(list, 0)}
+                aria-label={t("Refresh")}
+                onClick={() => void (query ? results : library).refetch()}
               >
-                <Play fill="currentColor" />
-                {t("Play all")}
+                <Disc3 />
               </button>
             </div>
-          </section>
-        )}
-        {!queued && !query && !collection && (
-          <section className="hero">
-            <div
-              className="wash"
-              style={
-                featured
-                  ? { backgroundImage: `url("${featured.cover}")` }
-                  : undefined
-              }
-            />
-            <div className="info">
-              <span>JM SELECTS &nbsp; / &nbsp; 01</span>
-              <h1>{featured?.name || t("Discover")}</h1>
-              <p>
-                {featured
-                  ? `${featured.artist} · ${featured.album}`
-                  : t("Start by publishing a track in Studio.")}
-              </p>
-              {featured && (
-                <button
-                  className="primary"
-                  disabled={pending || !queue}
-                  onClick={() => void select(list, 0)}
-                >
-                  <Play fill="currentColor" />
-                  {t("Listen now")}
-                </button>
-              )}
-            </div>
-            <div className="sleeve">
-              {featured ? (
-                <img alt="" src={featured.cover} />
-              ) : (
-                <div className="print">
-                  <div className="disc" />
-                </div>
-              )}
-            </div>
-          </section>
-        )}
-        <div className="heading">
-          <h2>
-            {!queued && !query && !collection ? (
-              <NavLink to="/playlists/latest">
-                {t("New releases")}
-                <ArrowUpRight />
-              </NavLink>
+            {library.isLoading ||
+            initial.isLoading ||
+            results.isLoading ||
+            (queued && restored.isLoading) ? (
+              <div className="skeleton" />
+            ) : !list.length ? (
+              <p className="empty">{t(empty)}</p>
             ) : (
-              t(queued ? "Queue" : query ? "Search results" : "All tracks")
+              list.map((song, i) => (
+                <div className="song-line" key={`${song.id}-${i}`}>
+                  <button
+                    className="track"
+                    disabled={pending || !queue || (queued && incomplete)}
+                    onClick={() => void select(list, i)}
+                  >
+                    <small>
+                      {current?.id === song.id &&
+                      playing &&
+                      (!queued || i === queue?.current) ? (
+                        <AudioLines />
+                      ) : (
+                        String(i + 1).padStart(2, "0")
+                      )}
+                    </small>
+                    <img alt="" src={song.cover} />
+                    <div>
+                      <b>{song.name}</b>
+                      <small>{song.artist}</small>
+                    </div>
+                    <span>{song.album}</span>
+                    <small>{time(song.durationMs / 1000)}</small>
+                    <Play />
+                  </button>
+                  <Like library={personal} song={song} />
+                  <button
+                    aria-label={t(queued ? "Remove" : "Play next")}
+                    disabled={
+                      pending ||
+                      incomplete ||
+                      (!queued && entries.length >= 100)
+                    }
+                    onClick={() => editQueue(song, i)}
+                  >
+                    {queued ? <Trash2 /> : <ListPlus />}
+                  </button>
+                </div>
+              ))
             )}
-          </h2>
-          <button
-            aria-label={t("Refresh")}
-            onClick={() => void (query ? results : library).refetch()}
-          >
-            <Disc3 />
-          </button>
-        </div>
-        {library.isLoading ||
-        initial.isLoading ||
-        results.isLoading ||
-        (queued && restored.isLoading) ? (
-          <div className="skeleton" />
-        ) : !list.length ? (
-          <p className="empty">{t(empty)}</p>
-        ) : (
-          list.map((song, i) => (
-            <button
-              className="track"
-              key={`${song.id}-${i}`}
-              disabled={pending || !queue || (queued && incomplete)}
-              onClick={() => void select(list, i)}
-            >
-              <small>
-                {current?.id === song.id &&
-                playing &&
-                (!queued || i === queue?.current) ? (
-                  <AudioLines />
-                ) : (
-                  String(i + 1).padStart(2, "0")
-                )}
-              </small>
-              <img alt="" src={song.cover} />
-              <div>
-                <b>{song.name}</b>
-                <small>{song.artist}</small>
-              </div>
-              <span>{song.album}</span>
-              <small>{time(song.durationMs / 1000)}</small>
-              <Play />
-            </button>
-          ))
+          </>
         )}
       </main>
       <footer>
