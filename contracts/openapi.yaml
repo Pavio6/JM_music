@@ -18,6 +18,22 @@ paths:
   /me:
     get: {operationId: Me, responses: *session}
     delete: {operationId: Logout, responses: &empty {'204': {description: Done}, default: {$ref: '#/components/responses/Error'}}}
+  /admin/operations:
+    get:
+      operationId: Operations
+      parameters:
+        - {name: section, in: query, required: true, schema: {type: string}}
+        - {name: page, in: query, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        '200': {description: Studio operations page, content: {application/json: {schema: {$ref: '#/components/schemas/OperationPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /admin/actions:
+    post:
+      operationId: AdminAction
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/OperationInput'}}}
+      responses: *empty
   /admin/artists:
     get:
       operationId: Artists
@@ -208,8 +224,26 @@ components:
       properties: {name: {type: string}, password: {type: string, format: password}}
     Session:
       type: object
-      required: [name, csrf, role]
-      properties: {name: {type: string}, csrf: {type: string}, role: {type: string}}
+      required: [name, csrf, role, readOnly]
+      properties: {name: {type: string}, csrf: {type: string}, role: {type: string}, readOnly: {type: boolean}}
+    OperationPage:
+      type: object
+      required: [rows, total, asOf]
+      properties:
+        total: {type: integer}
+        asOf: {type: string}
+        rows: {type: array, items: {$ref: '#/components/schemas/OperationRow'}}
+    OperationRow:
+      type: object
+      required: [id, title, detail, status]
+      properties: {id: {type: string}, title: {type: string}, detail: {type: string}, status: {type: string}}
+    OperationInput:
+      type: object
+      required: [action, ids, text]
+      properties:
+        action: {type: string, enum: [disable, enable, revoke, reply, hide, restore, retry, unpublish, publish, rename]}
+        ids: {type: array, items: {type: string}, minItems: 1, maxItems: 50}
+        text: {type: string, maxLength: 1000}
     Name:
       type: object
       required: [name]

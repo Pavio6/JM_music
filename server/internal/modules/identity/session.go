@@ -20,7 +20,11 @@ type Service struct {
 }
 
 // Session never leaves the server; the browser gets only a cookie and CSRF token.
-type Session struct{ ID, Name, Role, CSRF string }
+type Session struct {
+	ID, Name, Role, CSRF string
+	Epoch                int64
+	ReadOnly             bool
+}
 
 func key(role, token string) string { return "jm:v1:" + role + ":" + token }
 
@@ -37,7 +41,7 @@ func (s Service) Login(ctx context.Context, role, name, password, ip string) (st
 	if n > 20 {
 		return "", user, platform.ErrLimited
 	}
-	err = s.DB.QueryRowContext(ctx, "SELECT id,name,role,password_hash FROM accounts WHERE role=? AND name=? AND enabled=1", role, name).Scan(&user.ID, &user.Name, &user.Role, &hash)
+	err = s.DB.QueryRowContext(ctx, "SELECT id,name,role,password_hash,session_epoch,read_only FROM accounts WHERE role=? AND name=? AND enabled=1", role, name).Scan(&user.ID, &user.Name, &user.Role, &hash, &user.Epoch, &user.ReadOnly)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", user, platform.ErrAuth
 	}
@@ -73,7 +77,7 @@ func (s Service) Resolve(ctx context.Context, role, token string) (Session, erro
 		return Session{}, platform.ErrAuth
 	}
 	var enabled bool
-	err = s.DB.QueryRowContext(ctx, "SELECT enabled FROM accounts WHERE id=? AND role=?", user.ID, role).Scan(&enabled)
+	err = s.DB.QueryRowContext(ctx, "SELECT enabled,read_only FROM accounts WHERE id=? AND role=? AND session_epoch=?", user.ID, role, user.Epoch).Scan(&enabled, &user.ReadOnly)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && !enabled {
 		return Session{}, platform.ErrAuth
 	}

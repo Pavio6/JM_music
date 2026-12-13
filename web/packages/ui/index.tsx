@@ -105,6 +105,45 @@ void i18n.use(initReactI18next).init({
         Publish: "发布",
         Preview: "试听",
         Catalog: "音乐库",
+        Operations: "运营管理",
+        Overview: "概览",
+        Listeners: "用户",
+        Jobs: "媒体任务",
+        Audit: "审计",
+        Tracks: "曲目管理",
+        "Daily plays": "每日播放",
+        Plays: "有效播放",
+        "Open feedback": "待回复反馈",
+        "Failed jobs": "失败任务",
+        Playlists: "歌单",
+        Enabled: "已启用",
+        Disabled: "已禁用",
+        Open: "待处理",
+        Replied: "已回复",
+        Hidden: "已隐藏",
+        Visible: "可见",
+        "Read only": "只读",
+        "Apply changes?": "确认提交操作？",
+        disable: "禁用",
+        enable: "启用",
+        revoke: "强制退出",
+        reply: "回复",
+        hide: "隐藏",
+        restore: "恢复",
+        retry: "重试",
+        unpublish: "下架",
+        publish: "发布",
+        rename: "重命名",
+        "No records": "暂无记录",
+        "Select row": "选择行",
+        "Action failed. Refresh first.": "操作失败，请刷新后重试。",
+        draft: "草稿",
+        published: "已发布",
+        failed: "失败",
+        ready: "就绪",
+        pending: "待上传",
+        processing: "处理中",
+        queued: "排队中",
         "Add artist": "添加歌手",
         "Add album": "添加专辑",
         "New track": "新建歌曲",
@@ -200,7 +239,7 @@ export function Access({
   children,
 }: {
   studio?: boolean;
-  children: (logout: () => void) => ReactNode;
+  children: (logout: () => void, user: Session) => ReactNode;
 }) {
   const { t } = useTranslation();
   const [user, setUser] = useState<Session | null>();
@@ -245,7 +284,7 @@ export function Access({
             if (!(e instanceof Error && e.message === "unauthorized"))
               setError(true);
           });
-        })}
+        }, user)}
         {error && <p role="alert">{t("Load failed")}</p>}
       </QueryClientProvider>
     );

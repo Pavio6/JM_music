@@ -18,6 +18,7 @@ import (
 	"github.com/Pavio6/JM_music/server/internal/modules/identity"
 	"github.com/Pavio6/JM_music/server/internal/modules/library"
 	"github.com/Pavio6/JM_music/server/internal/modules/media"
+	"github.com/Pavio6/JM_music/server/internal/modules/operations"
 	"github.com/Pavio6/JM_music/server/internal/modules/playback"
 	"github.com/Pavio6/JM_music/server/internal/platform"
 	"github.com/gin-gonic/gin"
@@ -25,6 +26,7 @@ import (
 )
 
 type handler struct {
+	ops          operations.Service
 	auth         identity.Service
 	library      catalog.Service
 	media        media.Service
@@ -36,7 +38,7 @@ type handler struct {
 
 // Router binds the site role to a dedicated listener, never to a client-supplied header.
 func Router(r app.Resources, admin bool) http.Handler {
-	h := handler{social: community.Service{DB: r.DB}, collections: library.Service{DB: r.DB}, auth: identity.Service{DB: r.DB, Cache: r.Cache}, library: catalog.Service{DB: r.DB, Objects: r.Objects, Queries: store.New(r.DB)}, media: media.Service{DB: r.DB, Objects: r.Objects}, queues: playback.Service{DB: r.DB}, role: "listener", origin: "http://127.0.0.1:5173"}
+	h := handler{ops: operations.Service{DB: r.DB}, social: community.Service{DB: r.DB}, collections: library.Service{DB: r.DB}, auth: identity.Service{DB: r.DB, Cache: r.Cache}, library: catalog.Service{DB: r.DB, Objects: r.Objects, Queries: store.New(r.DB)}, media: media.Service{DB: r.DB, Objects: r.Objects}, queues: playback.Service{DB: r.DB}, role: "listener", origin: "http://127.0.0.1:5173"}
 	if admin {
 		h.role = "admin"
 		h.origin = "http://localhost:5174"
@@ -115,6 +117,10 @@ func (h handler) guard(c *gin.Context) {
 		fail(c, platform.ErrForbidden)
 		return
 	}
+	if write && user.ReadOnly && !(path == "/me" && c.Request.Method == "DELETE") {
+		fail(c, platform.ErrForbidden)
+		return
+	}
 	c.Set("user", user)
 	c.Next()
 }
@@ -158,7 +164,7 @@ func (h handler) Login(c *gin.Context) {
 func (h handler) AdminLogin(c *gin.Context) { h.Login(c) }
 func (h handler) Me(c *gin.Context) {
 	u := actor(c)
-	c.JSON(200, Session{Role: u.Role, Name: u.Name, Csrf: u.CSRF})
+	c.JSON(200, Session{Role: u.Role, Name: u.Name, Csrf: u.CSRF, ReadOnly: u.ReadOnly})
 }
 func (h handler) Logout(c *gin.Context) {
 	token, _ := c.Cookie("jm_" + h.role)
@@ -233,7 +239,7 @@ func (h handler) Draft(c *gin.Context) {
 	respond(c, 201, Option{Id: id, Name: name}, e)
 }
 func (h handler) Publish(c *gin.Context, id string) {
-	respond(c, 204, nil, h.library.Publish(c.Request.Context(), actor(c).ID, id))
+	respond(c, 204, nil, h.ops.Apply(c.Request.Context(), actor(c).ID, "publish", "", []string{id}))
 }
 func (h handler) songs(c *gin.Context, owner, q string, ids []string) {
 	rows, e := h.library.Songs(c.Request.Context(), owner, q, ids)

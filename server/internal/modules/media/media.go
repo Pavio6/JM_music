@@ -66,14 +66,15 @@ func (s Service) Process(ctx context.Context) error {
 	defer tx.Rollback()
 	var id, kind string
 	var size int64
-	var attempt int
-	e = tx.QueryRowContext(ctx, `SELECT id,kind,size_bytes,attempt FROM assets WHERE status IN ('queued','processing') AND available_at<=NOW(6) ORDER BY available_at LIMIT 1 FOR UPDATE SKIP LOCKED`).Scan(&id, &kind, &size, &attempt)
+	var attempt, retryFrom int
+	e = tx.QueryRowContext(ctx, `SELECT id,kind,size_bytes,attempt,retry_from FROM assets WHERE status IN ('queued','processing') AND available_at<=NOW(6) ORDER BY available_at LIMIT 1 FOR UPDATE SKIP LOCKED`).Scan(&id, &kind, &size, &attempt, &retryFrom)
 	if e != nil {
 		return e
 	}
 	// A timed-out or crashed worker may never persist its final failure.
 	const maxAttempts = 3
-	if attempt >= maxAttempts {
+	// Never reset the fencing token when an operator issues a retry.
+	if attempt-retryFrom >= maxAttempts {
 		if _, e = tx.ExecContext(ctx, `UPDATE assets SET status='failed' WHERE id=?`, id); e != nil {
 			return e
 		}
@@ -100,7 +101,7 @@ func (s Service) Process(ctx context.Context) error {
 	}
 	if err != nil {
 		status = "queued"
-		if errors.Is(err, platform.ErrInvalid) || attempt+1 >= maxAttempts {
+		if errors.Is(err, platform.ErrInvalid) || attempt+1-retryFrom >= maxAttempts {
 			status = "failed"
 		}
 	}

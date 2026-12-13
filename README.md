@@ -13,7 +13,7 @@ make bootstrap
 make dev
 ```
 
-Bootstrap creates an ignored `.env` with random local credentials, starts MySQL 8.4, Redis and RustFS, applies Goose migrations, seeds two accounts and generates original sample files. Re-running it does not change existing passwords. Keep `.env` with the volumes. Do not check it in or share it.
+Bootstrap creates an ignored `.env` with random local credentials, starts MySQL 8.4, Redis and RustFS, applies Goose migrations, seeds four accounts and generates original sample files. Re-running it does not change existing passwords. Keep `.env` with the volumes. Do not check it in or share it.
 
 1. Open **[Studio](http://localhost:5174)**. Use `admin` and the local `ADMIN_PASSWORD` from `.env`. Add an artist, then an album. Type a title and select `.local/sample/orbit.wav`, `orbit.png`, and optionally `orbit.lrc`. Create a draft, preview it, then publish.
 2. Open **[Listener](http://127.0.0.1:5173)**. Use `listener` and `LISTENER_PASSWORD`. Search by track, album or artist, play a result, open the queue and click the footer artwork. Click a timed lyric to seek, or cycle repeat all, repeat one and shuffle beside the transport controls. Reload to restore the queue and mode without autoplay. Shuffle history is local to the current session.
@@ -28,4 +28,4 @@ Use Ctrl+C to stop the development processes, then `make stop` to stop the infra
 - `make e2e`: run Playwright against the running stack with Google Chrome installed. For bundled Chromium use `cd web && pnpm exec playwright install chromium`, then run `CI=true make e2e` from the root.
 - `make tools && make generate`: install pinned local generators and refresh sqlc, Gin and TypeScript contracts. Do not edit generated files directly.
 
-**Use disposable local test data.** Smoke and browser checks create published tracks and change the test listener's queue. They never use real accounts. No production deployment or legacy data import is included.
+**Use disposable local test data.** Smoke and browser checks create tracks, comments, messages and play events, change queues and profile visibility, and briefly disable and re-enable the second listener, revoking existing sessions. Re-run `make bootstrap` to upgrade local test volumes. Use `second` (`SECOND_PASSWORD`) in another browser profile and `auditor` (`AUDITOR_PASSWORD`) for read-only Studio checks. They never use real accounts. No production deployment or legacy data import is included.

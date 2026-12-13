@@ -66,6 +66,15 @@ test("publish, search, play across navigation and restore a paused queue", async
   await shot(page, "studio");
   await row.getByRole("button", { name: "Publish" }).click();
   await expect(row).toContainText("Published");
+  await page.getByRole("button", { name: "Operations" }).click();
+  await expect(page.locator(".metrics article")).toHaveCount(6);
+  await page.getByRole("button", { name: "Tracks", exact: true }).click();
+  await expect(
+    page.locator(".records article").filter({ hasText: title }),
+  ).toContainText("published");
+  await page.getByRole("button", { name: "Audit", exact: true }).click();
+  await expect(page.locator(".records")).toContainText("publish");
+  await shot(page, "operations");
   const listener = await context.newPage();
   await signIn(listener);
   await expect(listener.locator(".hero")).toContainText(title);
