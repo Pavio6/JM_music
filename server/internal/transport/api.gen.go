@@ -95,6 +95,12 @@ type Grant struct {
 	Url       string `json:"url"`
 }
 
+// InboxEvent defines model for InboxEvent.
+type InboxEvent struct {
+	Kind     string `json:"kind"`
+	Revision int64  `json:"revision"`
+}
+
 // Library defines model for Library.
 type Library struct {
 	AsOf      string     `json:"asOf"`
@@ -119,6 +125,7 @@ type ListenInput struct {
 type Message struct {
 	Id       string `json:"id"`
 	Mine     bool   `json:"mine"`
+	Picture  bool   `json:"picture"`
 	Read     bool   `json:"read"`
 	Recalled bool   `json:"recalled"`
 	Seq      int64  `json:"seq"`
@@ -206,6 +213,7 @@ type Profile struct {
 	Following bool   `json:"following"`
 	Id        string `json:"id"`
 	Inbox     bool   `json:"inbox"`
+	Online    bool   `json:"online"`
 	Public    bool   `json:"public"`
 	Unread    int    `json:"unread"`
 }
@@ -299,6 +307,11 @@ type AlbumsParams struct {
 type OperationsParams struct {
 	Section string `form:"section" json:"section"`
 	Page    int    `form:"page" json:"page"`
+}
+
+// InboxChangesParams defines parameters for InboxChanges.
+type InboxChangesParams struct {
+	After int64 `form:"after" json:"after"`
 }
 
 // CommentsParams defines parameters for Comments.
@@ -417,6 +430,9 @@ type ServerInterface interface {
 	// (GET /me/avatars/{id})
 	Avatar(c *gin.Context, id string)
 
+	// (GET /me/changes)
+	InboxChanges(c *gin.Context, params InboxChangesParams)
+
 	// (GET /me/comments/{id})
 	Comments(c *gin.Context, id string, params CommentsParams)
 
@@ -434,6 +450,9 @@ type ServerInterface interface {
 
 	// (POST /me/conversations/{id})
 	SendMessage(c *gin.Context, id string)
+
+	// (PUT /me/conversations/{peer}/pictures/{id})
+	SendPicture(c *gin.Context, peer string, id string)
 
 	// (GET /me/events)
 	Events(c *gin.Context)
@@ -476,6 +495,9 @@ type ServerInterface interface {
 
 	// (PUT /me/password)
 	ChangePassword(c *gin.Context)
+
+	// (GET /me/pictures/{id})
+	Picture(c *gin.Context, id string)
 
 	// (DELETE /me/playlists/{id})
 	DeletePlaylist(c *gin.Context, id string, params DeletePlaylistParams)
@@ -791,6 +813,39 @@ func (siw *ServerInterfaceWrapper) Avatar(c *gin.Context) {
 	siw.Handler.Avatar(c, id)
 }
 
+// InboxChanges operation middleware
+func (siw *ServerInterfaceWrapper) InboxChanges(c *gin.Context) {
+
+	var err error
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params InboxChangesParams
+
+	// ------------- Required query parameter "after" -------------
+
+	if paramValue := c.Query("after"); paramValue != "" {
+
+	} else {
+		siw.ErrorHandler(c, fmt.Errorf("Query argument after is required, but not found"), http.StatusBadRequest)
+		return
+	}
+
+	err = runtime.BindQueryParameter("form", true, true, "after", c.Request.URL.Query(), &params.After)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter after: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.InboxChanges(c, params)
+}
+
 // Comments operation middleware
 func (siw *ServerInterfaceWrapper) Comments(c *gin.Context) {
 
@@ -944,6 +999,39 @@ func (siw *ServerInterfaceWrapper) SendMessage(c *gin.Context) {
 	}
 
 	siw.Handler.SendMessage(c, id)
+}
+
+// SendPicture operation middleware
+func (siw *ServerInterfaceWrapper) SendPicture(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "peer" -------------
+	var peer string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "peer", c.Param("peer"), &peer, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter peer: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SendPicture(c, peer, id)
 }
 
 // Events operation middleware
@@ -1265,6 +1353,30 @@ func (siw *ServerInterfaceWrapper) ChangePassword(c *gin.Context) {
 	}
 
 	siw.Handler.ChangePassword(c)
+}
+
+// Picture operation middleware
+func (siw *ServerInterfaceWrapper) Picture(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Picture(c, id)
 }
 
 // DeletePlaylist operation middleware
@@ -1619,12 +1731,14 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/me", wrapper.Me)
 	router.PUT(options.BaseURL+"/me/avatar", wrapper.SetAvatar)
 	router.GET(options.BaseURL+"/me/avatars/:id", wrapper.Avatar)
+	router.GET(options.BaseURL+"/me/changes", wrapper.InboxChanges)
 	router.GET(options.BaseURL+"/me/comments/:id", wrapper.Comments)
 	router.POST(options.BaseURL+"/me/comments/:id", wrapper.Comment)
 	router.GET(options.BaseURL+"/me/community", wrapper.Community)
 	router.DELETE(options.BaseURL+"/me/conversations/:id", wrapper.ClearConversation)
 	router.GET(options.BaseURL+"/me/conversations/:id", wrapper.Messages)
 	router.POST(options.BaseURL+"/me/conversations/:id", wrapper.SendMessage)
+	router.PUT(options.BaseURL+"/me/conversations/:peer/pictures/:id", wrapper.SendPicture)
 	router.GET(options.BaseURL+"/me/events", wrapper.Events)
 	router.DELETE(options.BaseURL+"/me/favorites/:kind/:id", wrapper.Unfavorite)
 	router.PUT(options.BaseURL+"/me/favorites/:kind/:id", wrapper.Favorite)
@@ -1639,6 +1753,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.DELETE(options.BaseURL+"/me/messages/:id", wrapper.RecallMessage)
 	router.PUT(options.BaseURL+"/me/messages/:id", wrapper.ReadMessage)
 	router.PUT(options.BaseURL+"/me/password", wrapper.ChangePassword)
+	router.GET(options.BaseURL+"/me/pictures/:id", wrapper.Picture)
 	router.DELETE(options.BaseURL+"/me/playlists/:id", wrapper.DeletePlaylist)
 	router.PUT(options.BaseURL+"/me/playlists/:id", wrapper.SavePlaylist)
 	router.PUT(options.BaseURL+"/me/profile", wrapper.SaveProfile)

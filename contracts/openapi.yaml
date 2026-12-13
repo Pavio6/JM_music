@@ -210,6 +210,21 @@ paths:
     parameters: *id
     delete: {operationId: RecallMessage, responses: *empty}
     put: {operationId: ReadMessage, responses: *empty}
+  /me/conversations/{peer}/pictures/{id}:
+    parameters:
+      - {name: peer, in: path, required: true, schema: {type: string}}
+      - {name: id, in: path, required: true, schema: {type: string}}
+    put: {operationId: SendPicture, requestBody: *pictureBody, responses: *empty}
+  /me/pictures/{id}:
+    parameters: *id
+    get: {operationId: Picture, responses: *jpeg}
+  /me/changes:
+    get:
+      operationId: InboxChanges
+      parameters: [{name: after, in: query, required: true, schema: {type: integer, format: int64, minimum: 0}}]
+      responses:
+        '200': {description: Ordered private inbox changes, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/InboxEvent'}}}}}
+        default: {$ref: '#/components/responses/Error'}
   /me/events:
     get:
       operationId: Events
@@ -346,12 +361,13 @@ components:
         inbox: {type: boolean}
     Profile:
       type: object
-      required: [id, alias, bio, public, inbox, following, follower, unread, avatar]
+      required: [id, alias, bio, public, inbox, following, follower, unread, avatar, online]
       properties:
         <<: *profileFields
         id: {type: string}
         following: {type: boolean}
         avatar: {type: boolean}
+        online: {type: boolean}
         follower: {type: boolean}
         unread: {type: integer}
     Feedback:
@@ -377,10 +393,14 @@ components:
       type: object
       required: [id, text]
       properties: {id: {type: string}, text: {type: string}}
+    InboxEvent:
+      type: object
+      required: [revision, kind]
+      properties: {revision: {type: integer, format: int64}, kind: {type: string}}
     Message:
       type: object
-      required: [id, seq, text, mine, recalled, read]
-      properties: {id: {type: string}, seq: {type: integer, format: int64}, text: {type: string}, mine: {type: boolean}, recalled: {type: boolean}, read: {type: boolean}}
+      required: [id, seq, text, mine, recalled, read, picture]
+      properties: {id: {type: string}, picture: {type: boolean}, seq: {type: integer, format: int64}, text: {type: string}, mine: {type: boolean}, recalled: {type: boolean}, read: {type: boolean}}
     PlaylistInput:
       type: object
       required: [name, ids, version, public]

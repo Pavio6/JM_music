@@ -40,6 +40,8 @@ void i18n.use(initReactI18next).init({
         Community: "社区",
         Profile: "个人资料",
         Messages: "私信",
+        Online: "在线",
+        "Shared picture": "私信图片",
         Comments: "评论",
         Feedback: "意见反馈",
         Connected: "已连接",

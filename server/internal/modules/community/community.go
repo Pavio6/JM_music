@@ -10,10 +10,14 @@ import (
 	"unicode/utf8"
 
 	"github.com/Pavio6/JM_music/server/internal/platform"
+	"github.com/Pavio6/JM_music/server/internal/platform/storage"
 	"github.com/go-sql-driver/mysql"
 )
 
-type Service struct{ DB *sql.DB }
+type Service struct {
+	DB      *sql.DB
+	Objects *storage.Bucket
+}
 
 var key = regexp.MustCompile(`^[0-9a-f]{32}$`)
 

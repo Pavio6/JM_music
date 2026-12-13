@@ -492,6 +492,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/conversations/{peer}/pictures/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                peer: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SendPicture"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/pictures/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get: operations["Picture"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InboxChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/events": {
         parameters: {
             query?: never;
@@ -706,6 +759,7 @@ export interface components {
             id: string;
             following: boolean;
             avatar: boolean;
+            online: boolean;
             follower: boolean;
             unread: number;
         };
@@ -737,8 +791,14 @@ export interface components {
             id: string;
             text: string;
         };
+        InboxEvent: {
+            /** Format: int64 */
+            revision: number;
+            kind: string;
+        };
         Message: {
             id: string;
+            picture: boolean;
             /** Format: int64 */
             seq: number;
             text: string;
@@ -1714,6 +1774,78 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    SendPicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                peer: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    Picture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Private picture */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    InboxChanges: {
+        parameters: {
+            query: {
+                after: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ordered private inbox changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxEvent"][];
+                };
             };
             default: components["responses"]["Error"];
         };

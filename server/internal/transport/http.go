@@ -38,7 +38,7 @@ type handler struct {
 
 // Router binds the site role to a dedicated listener, never to a client-supplied header.
 func Router(r app.Resources, admin bool) http.Handler {
-	h := handler{ops: operations.Service{DB: r.DB}, social: community.Service{DB: r.DB}, collections: library.Service{DB: r.DB}, auth: identity.Service{DB: r.DB, Cache: r.Cache}, library: catalog.Service{DB: r.DB, Objects: r.Objects, Queries: store.New(r.DB)}, media: media.Service{DB: r.DB, Objects: r.Objects}, queues: playback.Service{DB: r.DB}, role: "listener", origin: "http://127.0.0.1:5173"}
+	h := handler{ops: operations.Service{DB: r.DB}, social: community.Service{DB: r.DB, Objects: r.Objects}, collections: library.Service{DB: r.DB}, auth: identity.Service{DB: r.DB, Cache: r.Cache}, library: catalog.Service{DB: r.DB, Objects: r.Objects, Queries: store.New(r.DB)}, media: media.Service{DB: r.DB, Objects: r.Objects}, queues: playback.Service{DB: r.DB}, role: "listener", origin: "http://127.0.0.1:5173"}
 	if admin {
 		h.role = "admin"
 		h.origin = "http://localhost:5174"
@@ -93,7 +93,7 @@ func (h handler) guard(c *gin.Context) {
 	c.Request = c.Request.WithContext(ctx)
 	path := strings.TrimPrefix(c.FullPath(), "/api/v1")
 	limit := int64(32768)
-	if path == "/me/avatar" {
+	if path == "/me/avatar" || path == "/me/conversations/:peer/pictures/:id" {
 		limit = 2 << 20
 	}
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
