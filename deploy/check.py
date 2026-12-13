@@ -229,6 +229,24 @@ for section in [
     assert "rows" in admin.call(
         "/admin/operations?section=" + section.replace(" ", "+") + "&page=1"
     )
+category = uuid.uuid4().hex
+curated = uuid.uuid4().hex
+curator = "/admin/collections/" + curated
+action("addTag", [category], name)
+assert admin.call("/admin/operations?section=Categories&page=1")["total"] > 0
+pick = dict(name=name, public=True, ids=[song], version=0, category=category)
+auditor.call(curator, pick, "PUT", 403)
+user.call(curator, pick, "PUT", 403)
+admin.call(curator, pick, "PUT", 204)
+admin.call(curator, pick, "PUT", 409)
+assert any(
+    p["id"] == curated and p["label"] == name and not p["mine"]
+    for p in user.call("/me/library")["playlists"]
+)
+assert any(p["id"] == curated and p["mine"] for p in admin.call("/admin/collections"))
+action("removeCategory", [category], expect=409)
+admin.call(curator, dict(pick, version=1, public=False), "PUT", 204)
+assert not any(p["id"] == curated for p in user.call("/me/library")["playlists"])
 action("hide", [comment["id"]])
 assert all(x["id"] != comment["id"] for x in user.call(comment_path))
 action("restore", [comment["id"]])

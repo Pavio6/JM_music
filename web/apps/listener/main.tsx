@@ -133,6 +133,34 @@ function Listen({ logout }: { logout: () => void }) {
   });
   const queue = saved ?? initial.data;
   const tracks = library.data ?? [];
+  const [category, setCategory] = useState("");
+  const shared =
+    personal.data.data?.playlists.filter((p) => p.public && p.ids.length) ?? [];
+  const covers = Array.from(new Set(shared.map((p) => p.ids[0])));
+  const shelfSongs = useQuery({
+    queryKey: ["shelf", covers],
+    enabled: loc.pathname === "/" && covers.length > 0,
+    queryFn: () =>
+      unwrap(
+        api.GET("/search", { params: { query: { ids: covers.join(",") } } }),
+      ),
+  });
+  const trending = useQuery({
+    queryKey: ["trending", personal.data.data?.hot],
+    enabled: loc.pathname === "/" && !!personal.data.data?.hot.length,
+    queryFn: () =>
+      unwrap(
+        api.GET("/search", {
+          params: { query: { ids: personal.data.data!.hot.join(",") } },
+        }),
+      ),
+  });
+  const hotArtists = new Map(
+    (personal.data.data?.hot ?? []).flatMap((id) => {
+      const s = trending.data?.find((row) => row.id === id);
+      return s ? [[s.artistId, s.artist] as const] : [];
+    }),
+  );
   // A restored queue may include songs outside the latest hundred releases.
   const recent = new Set(tracks.map((s) => s.id));
   const missing = queue?.ids.filter((id) => !recent.has(id)).join(",") ?? "";
@@ -608,6 +636,58 @@ function Listen({ logout }: { logout: () => void }) {
                 </div>
               </section>
             )}
+            {home && shared.length > 0 && (
+              <section>
+                <h2>{t("Playlist square")}</h2>
+                <div className="tabs">
+                  <button
+                    onClick={() => setCategory("")}
+                    aria-pressed={!category}
+                  >
+                    {t("Playlists")}
+                  </button>
+                  {[
+                    ...new Map(
+                      shared
+                        .filter((p) => p.category)
+                        .map((p) => [p.category!, p.label]),
+                    ).entries(),
+                  ].map(([key, label]) => (
+                    <button
+                      aria-pressed={category === key}
+                      key={key}
+                      onClick={() => setCategory(key)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div className="shelves">
+                  {shared
+                    .filter((p) => !category || p.category === category)
+                    .sort((a, b) => Number(!!b.category) - Number(!!a.category))
+                    .map((p) => {
+                      const song = shelfSongs.data?.find(
+                        (s) => s.id === p.ids[0],
+                      );
+                      return (
+                        <NavLink key={p.id} to={"/library?playlist=" + p.id}>
+                          {song && (
+                            <img loading="lazy" src={song.cover} alt="" />
+                          )}
+                          <b>{p.name}</b>
+                          <small>
+                            {p.category
+                              ? t("Editors’ picks") + " · " + p.label
+                              : t("Playlist")}{" "}
+                            · {p.ids.length}
+                          </small>
+                        </NavLink>
+                      );
+                    })}
+                </div>
+              </section>
+            )}
             {featured && !queued && !query && (
               <div className="tabs credits">
                 {!artist && (
@@ -627,6 +707,22 @@ function Listen({ logout }: { logout: () => void }) {
                   </NavLink>
                 )}
               </div>
+            )}
+            {home && hotArtists.size > 0 && (
+              <section>
+                <h2>{t("Trending artists")}</h2>
+                <div className="tabs">
+                  {[...hotArtists.entries()].slice(0, 8).map(([id, name]) => (
+                    <NavLink
+                      key={id}
+                      className="credit-link"
+                      to={"/artists/" + id}
+                    >
+                      {name}
+                    </NavLink>
+                  ))}
+                </div>
+              </section>
             )}
             <div className="heading">
               <h2>

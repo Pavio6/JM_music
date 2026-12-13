@@ -69,6 +69,19 @@ paths:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/Placement'}}}
       responses: *empty
+  /admin/collections:
+    get:
+      operationId: Collections
+      responses:
+        '200': {description: Owned collections, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Playlist'}}}}}
+  /admin/collections/{id}:
+    parameters: &id [{name: id, in: path, required: true, schema: {type: string}}]
+    put:
+      operationId: Curate
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PlaylistInput'}}}
+      responses: *empty
   /admin/actions:
     post:
       operationId: AdminAction
@@ -113,7 +126,7 @@ paths:
         '201': {description: Signed PUT, content: {application/json: {schema: {$ref: '#/components/schemas/Ticket'}}}}
         default: {$ref: '#/components/responses/Error'}
   /uploads/{id}/complete:
-    parameters: &id [{name: id, in: path, required: true, schema: {type: string}}]
+    parameters: *id
     post: {operationId: Complete, responses: *empty}
   /uploads/{id}:
     parameters: *id
@@ -340,7 +353,7 @@ components:
       type: object
       required: [action, ids, text]
       properties:
-        action: {type: string, enum: [disable, enable, revoke, reply, hide, restore, retry, unpublish, publish, rename, removePlacement, blockTerm, removeTerm, renameAlbum, renameArtist]}
+        action: {type: string, enum: [disable, enable, revoke, reply, hide, restore, retry, unpublish, publish, rename, removePlacement, blockTerm, removeTerm, renameAlbum, renameArtist, addGenre, addRegion, addTag, removeCategory]}
         ids: {type: array, items: {type: string}, minItems: 1, maxItems: 50}
         text: {type: string, maxLength: 1000}
     Name:
@@ -440,6 +453,7 @@ components:
       type: object
       required: [name, ids, version, public]
       properties: &playlistFields
+        category: {type: string}
         name: {type: string, maxLength: 120}
         ids: &ids {type: array, items: {type: string}, maxItems: 100}
         version: {type: integer, minimum: 0}
@@ -451,6 +465,7 @@ components:
         <<: *playlistFields
         id: {type: string}
         mine: {type: boolean}
+        label: {type: string}
     MediaStart:
       type: object
       required: [kind, target]

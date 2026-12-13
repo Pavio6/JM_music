@@ -17,6 +17,7 @@ type Row struct{ ID, Title, Detail, Status string }
 
 // No account credentials, private conversations, signed URLs or raw error details belong here.
 var sections = map[string]string{
+	"Categories": `SELECT id,name,'',kind FROM taxonomy ORDER BY kind,name,id`,
 	"Placements": `SELECT p.song_id,s.name,CONCAT(p.label,' · #',p.priority,' · ',FROM_UNIXTIME(p.starts_at),' — ',FROM_UNIXTIME(p.ends_at)),CASE WHEN s.status<>'published' THEN 'Hidden' WHEN p.starts_at>UNIX_TIMESTAMP() THEN 'Scheduled' WHEN p.ends_at<=UNIX_TIMESTAMP() THEN 'Expired' ELSE 'Visible' END FROM placements p JOIN songs s ON s.id=p.song_id ORDER BY priority,song_id`,
 	"Filters":    `SELECT id,term,'','' FROM blocked_terms ORDER BY term,id`,
 	"Artists":    `SELECT a.id,a.name,COUNT(b.id),'' FROM artists a LEFT JOIN albums b ON b.artist_id=a.id GROUP BY a.id ORDER BY a.name,a.id`,
@@ -79,7 +80,7 @@ func (s Service) Apply(ctx context.Context, actor, action, text string, ids []st
 	if len(ids) == 0 || len(ids) > 50 || length > 1000 {
 		return platform.ErrInvalid
 	}
-	if action == "reply" || action == "blockTerm" || strings.HasPrefix(action, "rename") {
+	if action == "reply" || action == "blockTerm" || strings.HasPrefix(action, "add") || strings.HasPrefix(action, "rename") {
 		if length == 0 || len(ids) != 1 || (action != "reply" && length > 120) {
 			return platform.ErrInvalid
 		}
@@ -123,6 +124,10 @@ func (s Service) Apply(ctx context.Context, actor, action, text string, ids []st
 			r, e = tx.ExecContext(ctx, "UPDATE songs SET status='draft' WHERE id=? AND owner_id=? AND status='published'", id, actor)
 		case "publish":
 			r, e = tx.ExecContext(ctx, "UPDATE songs SET status='published',released_at=COALESCE(released_at,UTC_TIMESTAMP(6)) WHERE id=? AND owner_id=? AND status='draft'", id, actor)
+		case "addGenre", "addRegion", "addTag":
+			r, e = tx.ExecContext(ctx, "INSERT INTO taxonomy(id,kind,name) VALUES(?,?,?)", id, strings.TrimPrefix(action, "add"), text)
+		case "removeCategory":
+			r, e = tx.ExecContext(ctx, "DELETE FROM taxonomy WHERE id=? AND NOT EXISTS(SELECT 1 FROM playlists WHERE category=?)", id, id)
 		case "blockTerm":
 			r, e = tx.ExecContext(ctx, "INSERT INTO blocked_terms(id,term) VALUES(?,?)", id, text)
 		case "removeTerm":

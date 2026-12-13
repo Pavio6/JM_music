@@ -19,11 +19,15 @@ const (
 
 // Defines values for OperationInputAction.
 const (
+	AddGenre        OperationInputAction = "addGenre"
+	AddRegion       OperationInputAction = "addRegion"
+	AddTag          OperationInputAction = "addTag"
 	BlockTerm       OperationInputAction = "blockTerm"
 	Disable         OperationInputAction = "disable"
 	Enable          OperationInputAction = "enable"
 	Hide            OperationInputAction = "hide"
 	Publish         OperationInputAction = "publish"
+	RemoveCategory  OperationInputAction = "removeCategory"
 	RemovePlacement OperationInputAction = "removePlacement"
 	RemoveTerm      OperationInputAction = "removeTerm"
 	Rename          OperationInputAction = "rename"
@@ -234,20 +238,23 @@ type Placement struct {
 
 // Playlist defines model for Playlist.
 type Playlist struct {
-	Id      string   `json:"id"`
-	Ids     []string `json:"ids"`
-	Mine    bool     `json:"mine"`
-	Name    string   `json:"name"`
-	Public  bool     `json:"public"`
-	Version int      `json:"version"`
+	Category *string  `json:"category,omitempty"`
+	Id       string   `json:"id"`
+	Ids      []string `json:"ids"`
+	Label    *string  `json:"label,omitempty"`
+	Mine     bool     `json:"mine"`
+	Name     string   `json:"name"`
+	Public   bool     `json:"public"`
+	Version  int      `json:"version"`
 }
 
 // PlaylistInput defines model for PlaylistInput.
 type PlaylistInput struct {
-	Ids     []string `json:"ids"`
-	Name    string   `json:"name"`
-	Public  bool     `json:"public"`
-	Version int      `json:"version"`
+	Category *string  `json:"category,omitempty"`
+	Ids      []string `json:"ids"`
+	Name     string   `json:"name"`
+	Public   bool     `json:"public"`
+	Version  int      `json:"version"`
 }
 
 // Profile defines model for Profile.
@@ -409,6 +416,9 @@ type AddAlbumJSONRequestBody = NewAlbum
 // AddArtistJSONRequestBody defines body for AddArtist for application/json ContentType.
 type AddArtistJSONRequestBody = Name
 
+// CurateJSONRequestBody defines body for Curate for application/json ContentType.
+type CurateJSONRequestBody = PlaylistInput
+
 // ScheduleJSONRequestBody defines body for Schedule for application/json ContentType.
 type ScheduleJSONRequestBody = Placement
 
@@ -471,6 +481,12 @@ type ServerInterface interface {
 
 	// (POST /admin/artists)
 	AddArtist(c *gin.Context)
+
+	// (GET /admin/collections)
+	Collections(c *gin.Context)
+
+	// (PUT /admin/collections/{id})
+	Curate(c *gin.Context, id string)
 
 	// (GET /admin/operations)
 	Operations(c *gin.Context, params OperationsParams)
@@ -718,6 +734,43 @@ func (siw *ServerInterfaceWrapper) AddArtist(c *gin.Context) {
 	}
 
 	siw.Handler.AddArtist(c)
+}
+
+// Collections operation middleware
+func (siw *ServerInterfaceWrapper) Collections(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Collections(c)
+}
+
+// Curate operation middleware
+func (siw *ServerInterfaceWrapper) Curate(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Curate(c, id)
 }
 
 // Operations operation middleware
@@ -1921,6 +1974,8 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/admin/albums", wrapper.AddAlbum)
 	router.GET(options.BaseURL+"/admin/artists", wrapper.Artists)
 	router.POST(options.BaseURL+"/admin/artists", wrapper.AddArtist)
+	router.GET(options.BaseURL+"/admin/collections", wrapper.Collections)
+	router.PUT(options.BaseURL+"/admin/collections/:id", wrapper.Curate)
 	router.GET(options.BaseURL+"/admin/operations", wrapper.Operations)
 	router.PUT(options.BaseURL+"/admin/placements/:id", wrapper.Schedule)
 	router.POST(options.BaseURL+"/admin/sessions", wrapper.AdminLogin)

@@ -181,6 +181,25 @@
   object-fit: cover;
   border-radius: 14px;
 }
+.shelves {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  padding: 10px 0 18px;
+}
+.shelves a {
+  flex: 0 0 clamp(132px, 17vw, 200px);
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+  align-content: start;
+}
+.shelves img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 16px;
+}
 .credits {
   justify-content: center;
 }

@@ -4,12 +4,14 @@ import { useTranslation } from "react-i18next";
 import { RefreshCw } from "lucide-react";
 import { api, unwrap, type OperationInput } from "@jm/api-client";
 
+import { Curator } from "./Curator";
 const sections = [
   "Overview",
   "Tracks",
   "Artists",
   "Albums",
   "Placements",
+  "Categories",
   "Filters",
   "Listeners",
   "Feedback",
@@ -21,6 +23,8 @@ const sections = [
 ];
 function actions(section: string, status: string): OperationInput["action"][] {
   switch (section) {
+    case "Categories":
+      return ["removeCategory"];
     case "Artists":
       return ["renameArtist"];
     case "Albums":
@@ -53,7 +57,8 @@ export function Operations({ readOnly }: { readOnly: boolean }) {
   const [error, setError] = useState(false);
   const tracks = useQuery({
     queryKey: ["studio"],
-    enabled: section === "Placements" && !readOnly,
+    enabled:
+      (section === "Placements" || section === "Categories") && !readOnly,
     queryFn: () => unwrap(api.GET("/admin/songs")),
   });
   const view = useQuery({
@@ -79,6 +84,7 @@ export function Operations({ readOnly }: { readOnly: boolean }) {
     if (
       action === "reply" ||
       action === "blockTerm" ||
+      action.startsWith("add") ||
       action.startsWith("rename")
     ) {
       text = prompt(t(action), initial)?.trim() ?? "";
@@ -132,6 +138,22 @@ export function Operations({ readOnly }: { readOnly: boolean }) {
           </button>
         ))}
       </nav>
+      {!readOnly && section === "Categories" && view.data && (
+        <>
+          {(["addTag", "addGenre", "addRegion"] as const).map((a) => (
+            <button
+              key={a}
+              disabled={busy}
+              onClick={() =>
+                void apply(a, [crypto.randomUUID().replaceAll("-", "")])
+              }
+            >
+              {t(a)}
+            </button>
+          ))}
+          <Curator categories={view.data.rows} songs={tracks.data ?? []} />
+        </>
+      )}
       {!readOnly && section === "Filters" && (
         <button
           className="primary"

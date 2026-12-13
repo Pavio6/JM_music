@@ -5,12 +5,33 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+func playlists(x library.Snapshot, own bool) []Playlist {
+	lists := []Playlist{}
+	for _, p := range x.Playlists {
+		if own && !p.Mine {
+			continue
+		}
+		lists = append(lists, Playlist{Id: p.ID, Ids: p.IDs, Name: p.Name, Version: p.Version, Public: p.Public, Mine: p.Mine, Category: &p.Category, Label: &p.Label})
+	}
+	return lists
+}
+func (h handler) Collections(c *gin.Context) {
+	x, e := h.collections.Snapshot(c.Request.Context(), actor(c).ID)
+	respond(c, 200, playlists(x, true), e)
+}
+func (h handler) Curate(c *gin.Context, id string) {
+	var p PlaylistInput
+	if bind(c, &p) {
+		if p.Category == nil || *p.Category == "" {
+			c.AbortWithStatus(400)
+			return
+		}
+		respond(c, 204, nil, h.collections.Save(c.Request.Context(), actor(c).ID, library.Playlist{ID: id, Name: p.Name, Category: *p.Category, IDs: p.Ids, Public: p.Public, Version: p.Version}))
+	}
+}
 func (h handler) Library(c *gin.Context) {
 	x, e := h.collections.Snapshot(c.Request.Context(), actor(c).ID)
-	lists := make([]Playlist, len(x.Playlists))
-	for i, p := range x.Playlists {
-		lists[i] = Playlist{Id: p.ID, Ids: p.IDs, Name: p.Name, Version: p.Version, Public: p.Public, Mine: p.Mine}
-	}
+	lists := playlists(x, false)
 	artists := make([]Option, len(x.Artists))
 	for i, a := range x.Artists {
 		artists[i] = Option{Id: a.ID, Name: a.Name}

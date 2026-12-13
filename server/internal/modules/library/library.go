@@ -17,10 +17,10 @@ import (
 
 type Service struct{ DB *sql.DB }
 type Playlist struct {
-	ID, Name     string
-	IDs          []string
-	Version      int
-	Public, Mine bool
+	ID, Name, Category, Label string
+	IDs                       []string
+	Version                   int
+	Public, Mine              bool
 }
 type Artist struct{ ID, Name string }
 type Snapshot struct {
@@ -61,6 +61,15 @@ func (s Service) Save(ctx context.Context, user string, p Playlist) error {
 		return e
 	}
 	defer tx.Rollback()
+	if p.Category != "" {
+		if !validID.MatchString(p.Category) || len(p.IDs) == 0 {
+			return platform.ErrInvalid
+		}
+		var category string
+		if e = tx.QueryRowContext(ctx, `SELECT t.id FROM taxonomy t JOIN accounts a ON a.id=? WHERE t.id=? AND a.role='admin' AND a.enabled AND NOT a.read_only FOR SHARE`, user, p.Category).Scan(&category); e != nil {
+			return e
+		}
+	}
 	if p.Version == 0 {
 		_, e = tx.ExecContext(ctx, "INSERT INTO playlists(id,owner_id,name,shared,version) VALUES(?,?,?,?,1)", p.ID, user, p.Name, p.Public)
 	} else {
@@ -69,6 +78,14 @@ func (s Service) Save(ctx context.Context, user string, p Playlist) error {
 	}
 	if e != nil {
 		return e
+	}
+	if p.Category != "" {
+		if _, e = tx.ExecContext(ctx, "UPDATE playlists SET category=? WHERE id=?", p.Category, p.ID); e != nil {
+			return e
+		}
+		if _, e = tx.ExecContext(ctx, `INSERT INTO audit_log(actor,action,target) VALUES(?,'curate',?)`, user, p.ID); e != nil {
+			return e
+		}
 	}
 	if _, e = tx.ExecContext(ctx, "DELETE FROM playlist_items WHERE playlist_id=?", p.ID); e != nil {
 		return e
@@ -183,8 +200,9 @@ func (s Service) Snapshot(ctx context.Context, user string) (Snapshot, error) {
 		return out, e
 	}
 	defer tx.Rollback()
-	rows, e := tx.QueryContext(ctx, `SELECT p.id,p.name,p.version,p.shared,p.owner_id=?,s.id FROM
- (SELECT * FROM playlists WHERE owner_id=? OR shared ORDER BY owner_id=? DESC,updated_at DESC,id LIMIT 100) p
+	rows, e := tx.QueryContext(ctx, `SELECT p.id,p.name,p.version,p.shared,p.owner_id=?,s.id,COALESCE(t.id,''),COALESCE(t.name,'') FROM
+ (SELECT * FROM playlists WHERE owner_id=? OR shared ORDER BY owner_id=? DESC,category IS NOT NULL DESC,updated_at DESC,id LIMIT 100) p
+ LEFT JOIN taxonomy t ON p.category=t.id
  LEFT JOIN playlist_items i ON i.playlist_id=p.id LEFT JOIN songs s ON s.id=i.song_id AND s.status='published'
  ORDER BY p.owner_id=? DESC,p.updated_at DESC,p.id,i.position`, user, user, user, user)
 	if e != nil {
@@ -194,7 +212,7 @@ func (s Service) Snapshot(ctx context.Context, user string) (Snapshot, error) {
 	for rows.Next() {
 		var p Playlist
 		var song sql.NullString
-		if e = rows.Scan(&p.ID, &p.Name, &p.Version, &p.Public, &p.Mine, &song); e != nil {
+		if e = rows.Scan(&p.ID, &p.Name, &p.Version, &p.Public, &p.Mine, &song, &p.Category, &p.Label); e != nil {
 			return out, e
 		}
 		n := len(out.Playlists)
