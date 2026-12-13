@@ -7,6 +7,10 @@ import { api, unwrap, type OperationInput } from "@jm/api-client";
 const sections = [
   "Overview",
   "Tracks",
+  "Artists",
+  "Albums",
+  "Placements",
+  "Filters",
   "Listeners",
   "Feedback",
   "Comments",
@@ -16,6 +20,14 @@ const sections = [
 ];
 function actions(section: string, status: string): OperationInput["action"][] {
   switch (section) {
+    case "Artists":
+      return ["renameArtist"];
+    case "Albums":
+      return ["renameAlbum"];
+    case "Placements":
+      return ["removePlacement"];
+    case "Filters":
+      return ["removeTerm"];
     case "Listeners":
       return status === "Enabled" ? ["disable", "revoke"] : ["enable"];
     case "Tracks":
@@ -38,6 +50,11 @@ export function Operations({ readOnly }: { readOnly: boolean }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const tracks = useQuery({
+    queryKey: ["studio"],
+    enabled: section === "Placements" && !readOnly,
+    queryFn: () => unwrap(api.GET("/admin/songs")),
+  });
   const view = useQuery({
     queryKey: ["ops", section, page],
     queryFn: () =>
@@ -58,7 +75,11 @@ export function Operations({ readOnly }: { readOnly: boolean }) {
   ) {
     if (busy || readOnly || !ids.length) return;
     let text = "";
-    if (action === "reply" || action === "rename") {
+    if (
+      action === "reply" ||
+      action === "blockTerm" ||
+      action.startsWith("rename")
+    ) {
       text = prompt(t(action), initial)?.trim() ?? "";
       if (!text) return;
     } else if (!confirm(`${t("Apply changes?")} ${t(action)} × ${ids.length}`))
@@ -71,6 +92,8 @@ export function Operations({ readOnly }: { readOnly: boolean }) {
       await Promise.all([
         client.invalidateQueries({ queryKey: ["ops"] }),
         client.invalidateQueries({ queryKey: ["studio"] }),
+        client.invalidateQueries({ queryKey: ["artists"] }),
+        client.invalidateQueries({ queryKey: ["albums"] }),
       ]);
     } catch {
       setError(true);
@@ -108,7 +131,88 @@ export function Operations({ readOnly }: { readOnly: boolean }) {
           </button>
         ))}
       </nav>
-      {view.error && <p role="alert">{t("Load failed")}</p>}
+      {!readOnly && section === "Filters" && (
+        <button
+          className="primary"
+          disabled={busy}
+          onClick={() =>
+            void apply("blockTerm", [crypto.randomUUID().replaceAll("-", "")])
+          }
+        >
+          {t("blockTerm")}
+        </button>
+      )}
+      {!readOnly && section === "Placements" && (
+        <form
+          className="schedule"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            const seconds = (field: string) =>
+              Math.floor(new Date(String(f.get(field))).getTime() / 1000);
+            setBusy(true);
+            setError(false);
+            try {
+              await unwrap(
+                api.PUT("/admin/placements/{id}", {
+                  params: { path: { id: String(f.get("song")) } },
+                  body: {
+                    label: String(f.get("label")),
+                    start: seconds("start"),
+                    end: seconds("end"),
+                    priority: Number(f.get("priority")),
+                  },
+                }),
+              );
+              await view.refetch({ throwOnError: true });
+            } catch {
+              setError(true);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <label>
+            {t("Track")}
+            <select name="song" required>
+              {tracks.data
+                ?.filter((s) => s.status === "published")
+                .map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} · {s.artist}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label>
+            {t("Label")}
+            <input name="label" maxLength={60} required />
+          </label>
+          <label>
+            {t("Start")}
+            <input type="datetime-local" required name="start" />
+          </label>
+          <label>
+            {t("End")}
+            <input type="datetime-local" required name="end" />
+          </label>
+          <label>
+            {t("Priority")}
+            <input
+              type="number"
+              min={1}
+              max={999}
+              defaultValue={1}
+              name="priority"
+              required
+            />
+          </label>
+          <button disabled={busy} className="primary">
+            {t("Schedule")}
+          </button>
+        </form>
+      )}
+      {(view.error || tracks.error) && <p role="alert">{t("Load failed")}</p>}
       {error && <p role="alert">{t("Action failed. Refresh first.")}</p>}
       {view.isLoading && <p>…</p>}
       {data && (
@@ -163,7 +267,11 @@ export function Operations({ readOnly }: { readOnly: boolean }) {
                       key={a}
                       disabled={busy}
                       onClick={() =>
-                        void apply(a, [row.id], a === "rename" ? row.title : "")
+                        void apply(
+                          a,
+                          [row.id],
+                          a.startsWith("rename") ? row.title : "",
+                        )
                       }
                     >
                       {t(a)}

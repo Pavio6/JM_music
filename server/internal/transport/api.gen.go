@@ -13,16 +13,21 @@ import (
 
 // Defines values for OperationInputAction.
 const (
-	Disable   OperationInputAction = "disable"
-	Enable    OperationInputAction = "enable"
-	Hide      OperationInputAction = "hide"
-	Publish   OperationInputAction = "publish"
-	Rename    OperationInputAction = "rename"
-	Reply     OperationInputAction = "reply"
-	Restore   OperationInputAction = "restore"
-	Retry     OperationInputAction = "retry"
-	Revoke    OperationInputAction = "revoke"
-	Unpublish OperationInputAction = "unpublish"
+	BlockTerm       OperationInputAction = "blockTerm"
+	Disable         OperationInputAction = "disable"
+	Enable          OperationInputAction = "enable"
+	Hide            OperationInputAction = "hide"
+	Publish         OperationInputAction = "publish"
+	RemovePlacement OperationInputAction = "removePlacement"
+	RemoveTerm      OperationInputAction = "removeTerm"
+	Rename          OperationInputAction = "rename"
+	RenameAlbum     OperationInputAction = "renameAlbum"
+	RenameArtist    OperationInputAction = "renameArtist"
+	Reply           OperationInputAction = "reply"
+	Restore         OperationInputAction = "restore"
+	Retry           OperationInputAction = "retry"
+	Revoke          OperationInputAction = "revoke"
+	Unpublish       OperationInputAction = "unpublish"
 )
 
 // Defines values for QueueMode.
@@ -196,6 +201,14 @@ type PasswordChange struct {
 	Password string `json:"password"`
 }
 
+// Placement defines model for Placement.
+type Placement struct {
+	End      int64  `json:"end"`
+	Label    string `json:"label"`
+	Priority int    `json:"priority"`
+	Start    int64  `json:"start"`
+}
+
 // Playlist defines model for Playlist.
 type Playlist struct {
 	Id      string   `json:"id"`
@@ -364,6 +377,9 @@ type AddAlbumJSONRequestBody = NewAlbum
 // AddArtistJSONRequestBody defines body for AddArtist for application/json ContentType.
 type AddArtistJSONRequestBody = Name
 
+// ScheduleJSONRequestBody defines body for Schedule for application/json ContentType.
+type ScheduleJSONRequestBody = Placement
+
 // AdminLoginJSONRequestBody defines body for AdminLogin for application/json ContentType.
 type AdminLoginJSONRequestBody = Credentials
 
@@ -423,6 +439,9 @@ type ServerInterface interface {
 
 	// (GET /admin/operations)
 	Operations(c *gin.Context, params OperationsParams)
+
+	// (PUT /admin/placements/{id})
+	Schedule(c *gin.Context, id string)
 
 	// (POST /admin/sessions)
 	AdminLogin(c *gin.Context)
@@ -516,6 +535,9 @@ type ServerInterface interface {
 
 	// (GET /me/pictures/{id})
 	Picture(c *gin.Context, id string)
+
+	// (GET /me/placements)
+	Placements(c *gin.Context)
 
 	// (DELETE /me/playlists/{id})
 	DeletePlaylist(c *gin.Context, id string, params DeletePlaylistParams)
@@ -703,6 +725,30 @@ func (siw *ServerInterfaceWrapper) Operations(c *gin.Context) {
 	}
 
 	siw.Handler.Operations(c, params)
+}
+
+// Schedule operation middleware
+func (siw *ServerInterfaceWrapper) Schedule(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Schedule(c, id)
 }
 
 // AdminLogin operation middleware
@@ -1397,6 +1443,19 @@ func (siw *ServerInterfaceWrapper) Picture(c *gin.Context) {
 	siw.Handler.Picture(c, id)
 }
 
+// Placements operation middleware
+func (siw *ServerInterfaceWrapper) Placements(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Placements(c)
+}
+
 // DeletePlaylist operation middleware
 func (siw *ServerInterfaceWrapper) DeletePlaylist(c *gin.Context) {
 
@@ -1765,6 +1824,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/admin/artists", wrapper.Artists)
 	router.POST(options.BaseURL+"/admin/artists", wrapper.AddArtist)
 	router.GET(options.BaseURL+"/admin/operations", wrapper.Operations)
+	router.PUT(options.BaseURL+"/admin/placements/:id", wrapper.Schedule)
 	router.POST(options.BaseURL+"/admin/sessions", wrapper.AdminLogin)
 	router.GET(options.BaseURL+"/admin/songs", wrapper.Studio)
 	router.POST(options.BaseURL+"/admin/songs", wrapper.Draft)
@@ -1796,6 +1856,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.PUT(options.BaseURL+"/me/messages/:id", wrapper.ReadMessage)
 	router.PUT(options.BaseURL+"/me/password", wrapper.ChangePassword)
 	router.GET(options.BaseURL+"/me/pictures/:id", wrapper.Picture)
+	router.GET(options.BaseURL+"/me/placements", wrapper.Placements)
 	router.DELETE(options.BaseURL+"/me/playlists/:id", wrapper.DeletePlaylist)
 	router.PUT(options.BaseURL+"/me/playlists/:id", wrapper.SavePlaylist)
 	router.PUT(options.BaseURL+"/me/profile", wrapper.SaveProfile)

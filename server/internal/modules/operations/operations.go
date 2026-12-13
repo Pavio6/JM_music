@@ -17,6 +17,10 @@ type Row struct{ ID, Title, Detail, Status string }
 
 // No account credentials, private conversations, signed URLs or raw error details belong here.
 var sections = map[string]string{
+	"Placements": `SELECT p.song_id,s.name,CONCAT(p.label,' · #',p.priority,' · ',FROM_UNIXTIME(p.starts_at),' — ',FROM_UNIXTIME(p.ends_at)),CASE WHEN s.status<>'published' THEN 'Hidden' WHEN p.starts_at>UNIX_TIMESTAMP() THEN 'Scheduled' WHEN p.ends_at<=UNIX_TIMESTAMP() THEN 'Expired' ELSE 'Visible' END FROM placements p JOIN songs s ON s.id=p.song_id ORDER BY priority,song_id`,
+	"Filters":    `SELECT id,term,'','' FROM blocked_terms ORDER BY term,id`,
+	"Artists":    `SELECT a.id,a.name,COUNT(b.id),'' FROM artists a LEFT JOIN albums b ON b.artist_id=a.id GROUP BY a.id ORDER BY a.name,a.id`,
+	"Albums":     `SELECT b.id,b.name,a.name,'' FROM albums b JOIN artists a ON a.id=b.artist_id ORDER BY b.name,b.id`,
 	"Overview": `SELECT '1','Listeners',COUNT(*),'' FROM accounts WHERE role='listener' AND enabled
  UNION ALL SELECT '2','Published',COUNT(*),'' FROM songs WHERE status='published'
  UNION ALL SELECT '3','Plays',COUNT(*),'' FROM listens WHERE credited
@@ -74,8 +78,8 @@ func (s Service) Apply(ctx context.Context, actor, action, text string, ids []st
 	if len(ids) == 0 || len(ids) > 50 || length > 1000 {
 		return platform.ErrInvalid
 	}
-	if action == "reply" || action == "rename" {
-		if length == 0 || len(ids) != 1 || (action == "rename" && length > 120) {
+	if action == "reply" || action == "blockTerm" || strings.HasPrefix(action, "rename") {
+		if length == 0 || len(ids) != 1 || (action != "reply" && length > 120) {
 			return platform.ErrInvalid
 		}
 	} else if text != "" {
@@ -118,6 +122,16 @@ func (s Service) Apply(ctx context.Context, actor, action, text string, ids []st
 			r, e = tx.ExecContext(ctx, "UPDATE songs SET status='draft' WHERE id=? AND owner_id=? AND status='published'", id, actor)
 		case "publish":
 			r, e = tx.ExecContext(ctx, "UPDATE songs SET status='published',released_at=COALESCE(released_at,UTC_TIMESTAMP(6)) WHERE id=? AND owner_id=? AND status='draft'", id, actor)
+		case "blockTerm":
+			r, e = tx.ExecContext(ctx, "INSERT INTO blocked_terms(id,term) VALUES(?,?)", id, text)
+		case "removeTerm":
+			r, e = tx.ExecContext(ctx, "DELETE FROM blocked_terms WHERE id=?", id)
+		case "removePlacement":
+			r, e = tx.ExecContext(ctx, "DELETE FROM placements WHERE song_id=?", id)
+		case "renameArtist":
+			r, e = tx.ExecContext(ctx, "UPDATE artists SET name=? WHERE id=?", text, id)
+		case "renameAlbum":
+			r, e = tx.ExecContext(ctx, "UPDATE albums SET name=? WHERE id=?", text, id)
 		case "rename":
 			r, e = tx.ExecContext(ctx, "UPDATE songs SET name=? WHERE id=? AND owner_id=?", text, id, actor)
 		default:

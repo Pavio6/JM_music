@@ -197,12 +197,31 @@ assert any(
     t["text"] == name and t["reply"] == "Thanks"
     for t in user.call("/me/community")["feedback"]
 )
+term = uuid.uuid4().hex
+action("blockTerm", [term], name)
+try:
+    user.call(comment_path, dict(text=name, parent=""), expect=404)
+finally:
+    action("removeTerm", [term])
+now = int(time.time())
+placement = "/admin/placements/" + song
+schedule = dict(label=name, start=now - 60, end=now + 300, priority=1)
+auditor.call(placement, schedule, "PUT", 403)
+admin.call(placement, dict(schedule, end=now - 120), "PUT", 400)
+admin.call(placement, dict(schedule, start=now + 100), "PUT", 204)
+assert not any(item["id"] == song for item in user.call("/me/placements"))
+admin.call(placement, schedule, "PUT", 204)
+assert any(item["id"] == song for item in user.call("/me/placements"))
+for section in ["Placements", "Filters", "Artists", "Albums"]:
+    assert "rows" in admin.call("/admin/operations?section=" + section + "&page=1")
 action("hide", [comment["id"]])
 assert all(x["id"] != comment["id"] for x in user.call(comment_path))
 action("restore", [comment["id"]])
 action("unpublish", [song, "f" * 32], expect=409)
 assert user.call(path, {})["url"]
 action("unpublish", [song])
+assert not any(item["id"] == song for item in user.call("/me/placements"))
+action("removePlacement", [song])
 user.call(path, {}, expect=404)
 assert not user.call("/search?ids=" + song)
 action("publish", [song])

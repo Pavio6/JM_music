@@ -61,6 +61,14 @@ paths:
       responses:
         '200': {description: Studio operations page, content: {application/json: {schema: {$ref: '#/components/schemas/OperationPage'}}}}
         default: {$ref: '#/components/responses/Error'}
+  /admin/placements/{id}:
+    put:
+      operationId: Schedule
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Placement'}}}
+      responses: *empty
   /admin/actions:
     post:
       operationId: AdminAction
@@ -82,6 +90,8 @@ paths:
       responses: &created
         '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Option'}}}}
         default: {$ref: '#/components/responses/Error'}
+  /me/placements:
+    get: {operationId: Placements, responses: *options}
   /admin/albums:
     get:
       operationId: Albums
@@ -307,11 +317,15 @@ components:
       type: object
       required: [id, title, detail, status]
       properties: {id: {type: string}, title: {type: string}, detail: {type: string}, status: {type: string}}
+    Placement:
+      type: object
+      required: [label, start, end, priority]
+      properties: {label: {type: string}, start: {type: integer, format: int64}, end: {type: integer, format: int64}, priority: {type: integer}}
     OperationInput:
       type: object
       required: [action, ids, text]
       properties:
-        action: {type: string, enum: [disable, enable, revoke, reply, hide, restore, retry, unpublish, publish, rename]}
+        action: {type: string, enum: [disable, enable, revoke, reply, hide, restore, retry, unpublish, publish, rename, removePlacement, blockTerm, removeTerm, renameAlbum, renameArtist]}
         ids: {type: array, items: {type: string}, minItems: 1, maxItems: 50}
         text: {type: string, maxLength: 1000}
     Name:

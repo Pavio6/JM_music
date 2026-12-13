@@ -349,7 +349,30 @@ function Listen({ logout }: { logout: () => void }) {
       </button>
     </div>
   );
-  const featured = list[0];
+  const home = loc.pathname === "/";
+  const [slot, setSlot] = useState(0);
+  const placements = useQuery({
+    queryKey: ["placements"],
+    enabled: home,
+    refetchInterval: 30000,
+    queryFn: async ({ signal }) => {
+      const active = await unwrap(api.GET("/me/placements", { signal }));
+      if (!active.length) return [];
+      const songs = await unwrap(
+        api.GET("/search", {
+          signal,
+          params: { query: { ids: active.map((a) => a.id).join(",") } },
+        }),
+      );
+      return active.flatMap((a) => {
+        const song = songs.find((s) => s.id === a.id);
+        return song ? [{ song, label: a.name }] : [];
+      });
+    },
+  });
+  const cards = home && !placements.error ? (placements.data ?? []) : [];
+  const spotlight = cards[slot] ?? cards[0];
+  const featured = spotlight?.song ?? list[0];
   const empty = queued
     ? "Your queue is empty"
     : query
@@ -515,7 +538,10 @@ function Listen({ logout }: { logout: () => void }) {
                   }
                 />
                 <div className="info">
-                  <span>JM SELECTS &nbsp; / &nbsp; 01</span>
+                  <span>
+                    {spotlight?.label || "JM SELECTS"} /{" "}
+                    {String(cards.indexOf(spotlight) + 1 || 1).padStart(2, "0")}
+                  </span>
                   <h1>{featured?.name || t("Discover")}</h1>
                   <p>
                     {featured
@@ -526,11 +552,29 @@ function Listen({ logout }: { logout: () => void }) {
                     <button
                       className="primary"
                       disabled={pending || !queue}
-                      onClick={() => void select(list, 0)}
+                      onClick={() =>
+                        spotlight
+                          ? select([spotlight.song], 0)
+                          : select(list, 0)
+                      }
                     >
                       <Play fill="currentColor" />
                       {t("Listen now")}
                     </button>
+                  )}
+                  {cards.length > 1 && (
+                    <div>
+                      {cards.map((c, i) => (
+                        <button
+                          key={c.song.id}
+                          onClick={() => setSlot(i)}
+                          aria-pressed={c === spotlight}
+                          aria-label={c.label}
+                        >
+                          {i + 1}
+                        </button>
+                      ))}
+                    </div>
                   )}
                 </div>
                 <div className="sleeve">

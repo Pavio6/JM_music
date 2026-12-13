@@ -163,7 +163,7 @@ func (s Service) Comment(ctx context.Context, user, song, parent, text string) e
 	if !valid(text) || !key.MatchString(song) || (parent != "" && !key.MatchString(parent)) {
 		return platform.ErrInvalid
 	}
-	return applied(s.DB.ExecContext(ctx, `INSERT INTO comments(id,author,song_id,parent,body) SELECT ?,?,s.id,p.id,? FROM songs s LEFT JOIN comments p ON p.id=? AND p.song_id=s.id AND NOT p.hidden WHERE s.id=? AND s.status='published' AND (?='' OR p.id IS NOT NULL)`, platform.ID(), user, text, parent, song, parent))
+	return applied(s.DB.ExecContext(ctx, `INSERT INTO comments(id,author,song_id,parent,body) SELECT ?,?,s.id,p.id,? FROM songs s LEFT JOIN comments p ON p.id=? AND p.song_id=s.id AND NOT p.hidden WHERE s.id=? AND s.status='published' AND (?='' OR p.id IS NOT NULL) AND NOT EXISTS(SELECT 1 FROM blocked_terms WHERE LOCATE(term,?)>0)`, platform.ID(), user, text, parent, song, parent, text))
 }
 func (s Service) Like(ctx context.Context, user, id string, keep bool) error {
 	if !keep {
