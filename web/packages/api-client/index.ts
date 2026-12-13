@@ -1,5 +1,6 @@
 import createClient from "openapi-fetch";
 import type { paths, components } from "./schema";
+export type OperationInput = components["schemas"]["OperationInput"];
 export type Song = components["schemas"]["Song"];
 export type Queue = components["schemas"]["Queue"];
 export type Session = components["schemas"]["Session"];

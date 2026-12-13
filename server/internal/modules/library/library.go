@@ -215,7 +215,7 @@ func (s Service) Snapshot(ctx context.Context, user string) (Snapshot, error) {
 		{&out.Top, `SELECT s.id FROM listens l JOIN songs s ON l.song_id=s.id WHERE l.user_id=? AND s.status='published' AND l.credited GROUP BY s.id ORDER BY COUNT(*) DESC,s.id LIMIT 50`, []any{user}},
 		{&out.Hot, `SELECT s.id FROM songs s LEFT JOIN listens l ON l.song_id=s.id AND l.credited WHERE s.status='published' GROUP BY s.id ORDER BY COUNT(l.event_id) DESC,s.id LIMIT 50`, nil},
 		{&out.Rising, `SELECT s.id FROM listens l JOIN songs s ON s.id=l.song_id WHERE s.status='published' AND l.credited AND l.started_at>=UTC_DATE()-INTERVAL 2 DAY AND l.started_at<UTC_DATE() GROUP BY s.id ORDER BY SUM(IF(l.started_at>=UTC_DATE()-INTERVAL 1 DAY,1,-1)) DESC,s.id LIMIT 50`, nil},
-		{&out.Releases, `SELECT s.id FROM songs s LEFT JOIN listens l ON l.song_id=s.id AND l.credited WHERE s.status='published' AND s.created_at>=UTC_DATE()-INTERVAL 30 DAY AND s.created_at<UTC_DATE() GROUP BY s.id ORDER BY COUNT(l.event_id) DESC,s.id LIMIT 50`, nil},
+		{&out.Releases, `SELECT s.id FROM songs s LEFT JOIN listens l ON l.song_id=s.id AND l.credited WHERE s.status='published' AND s.released_at>=UTC_DATE()-INTERVAL 30 DAY AND s.released_at<UTC_DATE() GROUP BY s.id ORDER BY COUNT(l.event_id) DESC,s.id LIMIT 50`, nil},
 	} {
 		*q.dest = []string{}
 		r, e := tx.QueryContext(ctx, q.sql, q.args...)

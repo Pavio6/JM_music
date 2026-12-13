@@ -66,6 +66,20 @@ def upload(kind, ext):
 
 
 admin = Site("admin")
+auditor = Site("admin", "auditor")
+for section in [
+    "Overview",
+    "Tracks",
+    "Feedback",
+    "Listeners",
+    "Comments",
+    "Audit",
+    "Jobs",
+    "Daily%20plays",
+]:
+    report = auditor.call("/admin/operations?section=" + section + "&page=1")
+    assert report["total"] >= len(report["rows"])
+auditor.call("/admin/artists", {"name": "No write"}, expect=403)
 user = Site("listener")
 user.call("/admin/artists", expect=403)
 name = "Orbit " + uuid.uuid4().hex[:8]
@@ -154,7 +168,35 @@ feedback = "/me/feedback/" + uuid.uuid4().hex
 user.call(feedback, {"text": name}, "PUT", 204)
 second.call(feedback, method="DELETE", expect=404)
 assert not any(t["text"] == name for t in second.call("/me/community")["feedback"])
-user.call(feedback, method="DELETE", expect=204)
+
+
+def action(action, ids, text="", expect=204):
+    admin.call("/admin/actions", dict(action=action, ids=ids, text=text), expect=expect)
+
+
+auditor.call(
+    "/admin/actions", dict(action="hide", ids=[comment["id"]], text=""), expect=403
+)
+user.call("/admin/operations?section=Overview&page=1", expect=403)
+action("reply", [feedback.split("/")[-1]], "Thanks")
+assert any(
+    t["text"] == name and t["reply"] == "Thanks"
+    for t in user.call("/me/community")["feedback"]
+)
+action("hide", [comment["id"]])
+assert all(x["id"] != comment["id"] for x in user.call(comment_path))
+action("restore", [comment["id"]])
+action("unpublish", [song, "f" * 32], expect=409)
+assert user.call(path, {})["url"]
+action("unpublish", [song])
+user.call(path, {}, expect=404)
+assert not user.call("/search?ids=" + song)
+action("publish", [song])
+assert user.call(path, {})["url"]
+assert any(
+    x["title"] == "publish"
+    for x in admin.call("/admin/operations?section=Audit&page=1")["rows"]
+)
 profiles = [c.call("/me/community")["me"] for c in [user, second]]
 pair = [user, second]
 try:
@@ -192,7 +234,13 @@ try:
 finally:
     for client, profile in zip(pair, profiles):
         client.call("/me/profile", profile, "PUT", 204)
-for client in [admin, user, second]:
+action("disable", [peer])
+try:
+    second.call("/me", expect=401)
+finally:
+    action("enable", [peer])
+second.call("/me", expect=401)
+for client in [admin, user, auditor]:
     previous = client.headers["Cookie"]
     client.call("/me", method="DELETE", expect=204)
     client.headers["Cookie"] = previous

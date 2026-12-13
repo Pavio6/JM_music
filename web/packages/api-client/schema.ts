@@ -52,6 +52,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Operations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/artists": {
         parameters: {
             query?: never;
@@ -460,6 +492,24 @@ export interface components {
             name: string;
             csrf: string;
             role: string;
+            readOnly: boolean;
+        };
+        OperationPage: {
+            total: number;
+            asOf: string;
+            rows: components["schemas"]["OperationRow"][];
+        };
+        OperationRow: {
+            id: string;
+            title: string;
+            detail: string;
+            status: string;
+        };
+        OperationInput: {
+            /** @enum {string} */
+            action: "disable" | "enable" | "revoke" | "reply" | "hide" | "restore" | "retry" | "unpublish" | "publish" | "rename";
+            ids: string[];
+            text: string;
         };
         Name: {
             name: string;
@@ -702,6 +752,53 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    Operations: {
+        parameters: {
+            query: {
+                section: string;
+                page: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Studio operations page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    AdminAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperationInput"];
+            };
+        };
         responses: {
             /** @description Done */
             204: {

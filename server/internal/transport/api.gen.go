@@ -11,6 +11,20 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for OperationInputAction.
+const (
+	Disable   OperationInputAction = "disable"
+	Enable    OperationInputAction = "enable"
+	Hide      OperationInputAction = "hide"
+	Publish   OperationInputAction = "publish"
+	Rename    OperationInputAction = "rename"
+	Reply     OperationInputAction = "reply"
+	Restore   OperationInputAction = "restore"
+	Retry     OperationInputAction = "retry"
+	Revoke    OperationInputAction = "revoke"
+	Unpublish OperationInputAction = "unpublish"
+)
+
 // Defines values for QueueMode.
 const (
 	Sequence QueueMode = "sequence"
@@ -125,6 +139,31 @@ type NewAlbum struct {
 	Name     string `json:"name"`
 }
 
+// OperationInput defines model for OperationInput.
+type OperationInput struct {
+	Action OperationInputAction `json:"action"`
+	Ids    []string             `json:"ids"`
+	Text   string               `json:"text"`
+}
+
+// OperationInputAction defines model for OperationInput.Action.
+type OperationInputAction string
+
+// OperationPage defines model for OperationPage.
+type OperationPage struct {
+	AsOf  string         `json:"asOf"`
+	Rows  []OperationRow `json:"rows"`
+	Total int            `json:"total"`
+}
+
+// OperationRow defines model for OperationRow.
+type OperationRow struct {
+	Detail string `json:"detail"`
+	Id     string `json:"id"`
+	Status string `json:"status"`
+	Title  string `json:"title"`
+}
+
 // Option defines model for Option.
 type Option struct {
 	Id   string `json:"id"`
@@ -182,9 +221,10 @@ type QueueMode string
 
 // Session defines model for Session.
 type Session struct {
-	Csrf string `json:"csrf"`
-	Name string `json:"name"`
-	Role string `json:"role"`
+	Csrf     string `json:"csrf"`
+	Name     string `json:"name"`
+	ReadOnly bool   `json:"readOnly"`
+	Role     string `json:"role"`
 }
 
 // Song defines model for Song.
@@ -235,6 +275,12 @@ type AlbumsParams struct {
 	Artist string `form:"artist" json:"artist"`
 }
 
+// OperationsParams defines parameters for Operations.
+type OperationsParams struct {
+	Section string `form:"section" json:"section"`
+	Page    int    `form:"page" json:"page"`
+}
+
 // CommentsParams defines parameters for Comments.
 type CommentsParams struct {
 	Before *int64 `form:"before,omitempty" json:"before,omitempty"`
@@ -257,6 +303,9 @@ type SearchParams struct {
 	// Ids Comma-separated queue IDs
 	Ids *string `form:"ids,omitempty" json:"ids,omitempty"`
 }
+
+// AdminActionJSONRequestBody defines body for AdminAction for application/json ContentType.
+type AdminActionJSONRequestBody = OperationInput
 
 // AddAlbumJSONRequestBody defines body for AddAlbum for application/json ContentType.
 type AddAlbumJSONRequestBody = NewAlbum
@@ -300,6 +349,9 @@ type UploadJSONRequestBody = UploadRequest
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 
+	// (POST /admin/actions)
+	AdminAction(c *gin.Context)
+
 	// (GET /admin/albums)
 	Albums(c *gin.Context, params AlbumsParams)
 
@@ -311,6 +363,9 @@ type ServerInterface interface {
 
 	// (POST /admin/artists)
 	AddArtist(c *gin.Context)
+
+	// (GET /admin/operations)
+	Operations(c *gin.Context, params OperationsParams)
 
 	// (POST /admin/sessions)
 	AdminLogin(c *gin.Context)
@@ -430,6 +485,19 @@ type ServerInterfaceWrapper struct {
 
 type MiddlewareFunc func(c *gin.Context)
 
+// AdminAction operation middleware
+func (siw *ServerInterfaceWrapper) AdminAction(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminAction(c)
+}
+
 // Albums operation middleware
 func (siw *ServerInterfaceWrapper) Albums(c *gin.Context) {
 
@@ -500,6 +568,54 @@ func (siw *ServerInterfaceWrapper) AddArtist(c *gin.Context) {
 	}
 
 	siw.Handler.AddArtist(c)
+}
+
+// Operations operation middleware
+func (siw *ServerInterfaceWrapper) Operations(c *gin.Context) {
+
+	var err error
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params OperationsParams
+
+	// ------------- Required query parameter "section" -------------
+
+	if paramValue := c.Query("section"); paramValue != "" {
+
+	} else {
+		siw.ErrorHandler(c, fmt.Errorf("Query argument section is required, but not found"), http.StatusBadRequest)
+		return
+	}
+
+	err = runtime.BindQueryParameter("form", true, true, "section", c.Request.URL.Query(), &params.Section)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter section: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Required query parameter "page" -------------
+
+	if paramValue := c.Query("page"); paramValue != "" {
+
+	} else {
+		siw.ErrorHandler(c, fmt.Errorf("Query argument page is required, but not found"), http.StatusBadRequest)
+		return
+	}
+
+	err = runtime.BindQueryParameter("form", true, true, "page", c.Request.URL.Query(), &params.Page)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter page: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Operations(c, params)
 }
 
 // AdminLogin operation middleware
@@ -1318,10 +1434,12 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 		ErrorHandler:       errorHandler,
 	}
 
+	router.POST(options.BaseURL+"/admin/actions", wrapper.AdminAction)
 	router.GET(options.BaseURL+"/admin/albums", wrapper.Albums)
 	router.POST(options.BaseURL+"/admin/albums", wrapper.AddAlbum)
 	router.GET(options.BaseURL+"/admin/artists", wrapper.Artists)
 	router.POST(options.BaseURL+"/admin/artists", wrapper.AddArtist)
+	router.GET(options.BaseURL+"/admin/operations", wrapper.Operations)
 	router.POST(options.BaseURL+"/admin/sessions", wrapper.AdminLogin)
 	router.GET(options.BaseURL+"/admin/songs", wrapper.Studio)
 	router.POST(options.BaseURL+"/admin/songs", wrapper.Draft)

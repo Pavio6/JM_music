@@ -9,7 +9,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 for service in api worker; do
-  (set -a; source .env; set +a; unset ADMIN_PASSWORD LISTENER_PASSWORD SECOND_PASSWORD MYSQL_ROOT_PASSWORD; exec ".local/bin/$service") &
+  (set -a; source .env; set +a; unset ADMIN_PASSWORD AUDITOR_PASSWORD LISTENER_PASSWORD SECOND_PASSWORD MYSQL_ROOT_PASSWORD; exec ".local/bin/$service") &
   children+=("$!")
 done
 (cd web && exec pnpm dev) &

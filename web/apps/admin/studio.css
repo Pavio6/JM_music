@@ -93,7 +93,59 @@ article .primary {
   font-size: 13px;
   padding: 8px;
 }
+.operations {
+  max-width: 1280px;
+  margin: auto;
+  padding: 32px 4vw;
+}
+.operations nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 0;
+}
+.operations nav button,
+.metrics article {
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.operations [aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+.metrics article {
+  border-radius: 18px;
+  padding: 24px;
+}
+.metrics p {
+  font-size: 42px;
+  color: var(--accent);
+  font-weight: 700;
+}
+.records article > div {
+  flex: 1;
+  min-width: 145px;
+  overflow-wrap: anywhere;
+}
+.records span,
+.records p {
+  color: var(--sub);
+}
+.records input[type="checkbox"] {
+  width: 20px;
+  accent-color: var(--accent);
+}
 @media (max-width: 950px) {
+  header {
+    flex-wrap: wrap;
+  }
   .studio {
     grid-template-columns: 1fr;
   }

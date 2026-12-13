@@ -62,27 +62,6 @@ func (s Service) Draft(ctx context.Context, owner, name, album, audio, cover, ly
 	return id, e
 }
 
-// Publish commits the state change and the audit entry together.
-func (s Service) Publish(ctx context.Context, owner, id string) error {
-	tx, e := s.DB.BeginTx(ctx, nil)
-	if e != nil {
-		return e
-	}
-	defer tx.Rollback()
-	res, e := tx.ExecContext(ctx, "UPDATE songs SET status='published' WHERE id=? AND owner_id=? AND status='draft'", id, owner)
-	if e != nil {
-		return e
-	}
-	if n, _ := res.RowsAffected(); n != 1 {
-		return platform.ErrConflict
-	}
-	_, e = tx.ExecContext(ctx, "INSERT INTO audit_log(actor,action,target) VALUES (?,'publish',?)", owner, id)
-	if e != nil {
-		return e
-	}
-	return tx.Commit()
-}
-
 // Songs includes private drafts only for their owner in the studio.
 func (s Service) Songs(ctx context.Context, studioOwner, q string, ids []string) ([]store.SongsRow, error) {
 	if utf8.RuneCountInString(q) > 120 || len(ids) > 100 {
