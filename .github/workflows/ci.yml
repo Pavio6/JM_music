@@ -1,0 +1,177 @@
+name: CI
+on:
+  # Stacked PRs target their predecessor until it lands on the integration branch.
+  pull_request:
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+  push:
+    branches: [main, refactor/go-react]
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  issue-link:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: read
+      pull-requests: read
+    steps:
+      - name: Verify a single open issue and its labels without checking out PR code
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import json, os, re, subprocess
+          pr = json.load(open(os.environ['GITHUB_EVENT_PATH']))['pull_request']
+          pattern = re.compile(r'^Issue: #(\d+)[ \t]*\r?$', re.M)
+          ids = pattern.findall(pr['body'] or '')
+          if len(ids) != 1 or ids[0].startswith('0'): raise SystemExit('Expected exactly one Issue: #123 line')
+          def api(path, *options):
+              return json.loads(subprocess.check_output(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/'+path,*options]))
+          issue = api('issues/'+ids[0])
+          if 'pull_request' in issue or issue['state'] != 'open': raise SystemExit('Expected an open issue')
+          for prefix in ['type:', 'area:', 'priority:', 'status:']:
+              count = sum(label['name'].startswith(prefix) for label in issue['labels'])
+              if not count or (prefix != 'area:' and count != 1): raise SystemExit('Invalid labels: '+prefix)
+          for page in api('pulls?state=all&per_page=100','--paginate','--slurp'):
+              for other in page:
+                  if other['number'] != pr['number'] and (other['state']=='open' or other['merged_at']) and ids[0] in pattern.findall(other['body'] or ''):
+                      raise SystemExit('Another PR already references this issue')
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      server: ${{ steps.scope.outputs.server }}
+      web: ${{ steps.scope.outputs.web }}
+      contracts: ${{ steps.scope.outputs.contracts }}
+      integration: ${{ steps.scope.outputs.integration }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {fetch-depth: 0, persist-credentials: false}
+      - id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ -n "$BASE" ]; then git diff --check "$BASE...$HEAD"; else git diff --check HEAD^ HEAD; fi
+          python3 .github/scope.py >> "$GITHUB_OUTPUT"
+      - name: Check workflow definitions
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.9
+      - name: Check local documentation links
+        run: python3 .github/docs.py
+  server:
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with: {go-version-file: server/go.mod, cache-dependency-path: server/go.sum}
+      - working-directory: server
+        run: |
+          test -z "$(gofmt -l cmd internal)"
+          go vet ./...
+          go test -race -coverprofile=coverage.out ./...
+          go build ./cmd/...
+          go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+  web:
+    needs: changes
+    if: needs.changes.outputs.web != 'none'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: 24}
+      - working-directory: web
+        env:
+          SCOPE: ${{ needs.changes.outputs.web }}
+        run: |
+          npm install -g pnpm@11.10.0
+          pnpm install --frozen-lockfile
+          pnpm audit --prod --audit-level high
+          pnpm lint && pnpm typecheck && pnpm test
+          for app in listener admin; do
+            # During bootstrap the workspace manifests precede each SPA entry point.
+            test -f "apps/$app/index.html" || continue
+            if [ "$SCOPE" = all ] || [ "$SCOPE" = "$app" ]; then pnpm --filter "@jm/$app" build; fi
+          done
+          if [ -d apps/listener/dist ]; then test "$(gzip -c apps/listener/dist/assets/*.js | wc -c)" -le 256000; fi
+  contracts:
+    needs: changes
+    if: needs.changes.outputs.contracts == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with: {go-version-file: server/go.mod, cache-dependency-path: server/go.sum}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: 24}
+      - run: |
+          npm install -g pnpm@11.10.0
+          make deps tools generate
+          test -z "$(git status --porcelain)"
+  integration:
+    needs: changes
+    if: needs.changes.outputs.integration == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with: {go-version-file: server/go.mod, cache-dependency-path: server/go.sum}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: 24}
+      - run: |
+          npm install -g pnpm@11.10.0
+          make bootstrap
+          if [ ! -f server/cmd/api/main.go ]; then make seed; exit 0; fi
+          if [ ! -f web/tests/publish.spec.ts ]; then
+            make .local/bin/api .local/bin/worker
+            set -a; source .env; set +a
+            .local/bin/api &
+            .local/bin/worker &
+            curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:8083/health
+            make smoke
+            exit 0
+          fi
+          (cd web && pnpm exec playwright install --with-deps chromium)
+          make dev > .local/dev.log 2>&1 &
+          for url in http://127.0.0.1:8082/health http://127.0.0.1:8083/health http://localhost:5174 http://127.0.0.1:5173; do
+            curl -fsS --retry 60 --retry-delay 2 --retry-connrefused "$url" >/dev/null
+          done
+          make smoke e2e
+      - if: always()
+        run: docker compose -f deploy/compose.yaml --env-file .env down -v
+  dependencies:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions: {contents: read, pull-requests: read}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {persist-credentials: false}
+      - uses: actions/dependency-review-action@2031cfc080254a8a887f58cffee85186f0e49e48
+        with: {fail-on-severity: high}
+  ci-gate:
+    needs: [changes, issue-link, dependencies, server, web, contracts, integration]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reject failed, cancelled and unexpectedly skipped jobs
+        env:
+          JOBS: ${{ toJSON(needs) }}
+        shell: python
+        run: |
+          import json, os
+          jobs = json.loads(os.environ['JOBS'])
+          scope = jobs['changes']['outputs']
+          for job, details in jobs.items():
+              required = job == 'changes' or (job in ['issue-link','dependencies'] and os.environ['GITHUB_EVENT_NAME']=='pull_request') or scope.get(job,'none') not in ['none','false']
+              if details['result'] != ('success' if required else 'skipped'): raise SystemExit(job+': '+details['result'])

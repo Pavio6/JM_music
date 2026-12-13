@@ -1,0 +1,24 @@
+# GitHub handoff
+
+Repository: [Pavio6/JM_music](https://github.com/Pavio6/JM_music). The integration target is `refactor/go-react`. `main` stays on the legacy product until the migration gates are met. The legacy branch `legacy/java-vue` and tag `legacy-java-vue` point to `e57d125`.
+
+## Review queue
+
+Review these draft changes from top to bottom. Each branch is based on the one above it, so its diff covers just one issue. After its parent lands, retarget the child to `refactor/go-react`, check the diff and rerun CI. Never merge a child into an unmerged feature branch. Preserve parent commits when merging or restack the descendants before proceeding.
+
+| Issue | Branch | Review focus |
+|---|---|---|
+| [#17](https://github.com/Pavio6/JM_music/issues/17) | `ci/17-issue-and-build-checks` | Issue linkage, least privilege, dependency review and CI routing |
+| [#14](https://github.com/Pavio6/JM_music/issues/14) | `docs/14-legacy-migration-baseline` | Legacy inventory, migration gates and six UI previews |
+| [#15](https://github.com/Pavio6/JM_music/issues/15) | `ref/15-local-music-workspace` | Replacement workspace, migration, storage and contract generation |
+| [#16](https://github.com/Pavio6/JM_music/issues/16) | `feat/16-isolated-site-sessions` | Role-specific sessions, shared login and expiry |
+| [#18](https://github.com/Pavio6/JM_music/issues/18) | `feat/18-private-media-publication` | Publishing, ownership, server-side authorization, grants and queue writes |
+| [#19](https://github.com/Pavio6/JM_music/issues/19) | `feat/19-studio-track-publishing` | Studio, file selection, preview and release |
+| [#20](https://github.com/Pavio6/JM_music/issues/20) | `feat/20-listener-playback-queue` | Playback continuity, queue restore and cross-app Chromium verification |
+
+## Controls and verification
+
+- Each PR must have exactly one `Issue: #N` line, an open issue, one type, one priority, one status and at least one area. Verify the association again after label changes. Retest the merged commit before closing the issue. Keep legacy Dependabot updates separate from the rebuild.
+- Verify the `ci-gate` result on the integration branch and confirm both the skipped and required jobs in the check details. Check CodeQL results separately. Never use a green check as a substitute for independent review of security, privacy, CI permissions or migration logic.
+- Templates, scheduled jobs and Dependabot configuration depend on the default branch. Do not switch the default branch just to activate them. GitHub repository settings are independent of YAML files. Check the live rules before merging.
+- Leave production secrets and deployment disabled for this local milestone. Preserve the final SHA, evidence, review decision and follow-up in the corresponding issue. Draft PRs and screenshots are not a release approval.
