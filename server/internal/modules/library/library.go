@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -62,7 +63,7 @@ func (s Service) Save(ctx context.Context, user string, p Playlist) error {
 	}
 	defer tx.Rollback()
 	if p.Category != "" {
-		if !validID.MatchString(p.Category) || len(p.IDs) == 0 {
+		if !validID.MatchString(p.Category) || (len(p.IDs) == 0 && p.Version == 0) {
 			return platform.ErrInvalid
 		}
 		var category string
@@ -86,6 +87,40 @@ func (s Service) Save(ctx context.Context, user string, p Playlist) error {
 		if _, e = tx.ExecContext(ctx, `INSERT INTO audit_log(actor,action,target) VALUES(?,'curate',?)`, user, p.ID); e != nil {
 			return e
 		}
+	}
+	// Metadata edits round-trip only visible IDs. Never rewrite the hidden positions from that projection.
+	if p.Version > 0 {
+		rows, err := tx.QueryContext(ctx, `SELECT i.song_id,s.status='published' FROM playlist_items i JOIN songs s ON i.song_id=s.id WHERE i.playlist_id=? ORDER BY i.position FOR SHARE`, p.ID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		var visible []string
+		hidden := false
+		for rows.Next() {
+			var id string
+			var available bool
+			if err = rows.Scan(&id, &available); err != nil {
+				return err
+			}
+			if available {
+				visible = append(visible, id)
+			} else {
+				hidden = true
+			}
+		}
+		if err = rows.Err(); err != nil {
+			return err
+		}
+		if slices.Equal(visible, p.IDs) {
+			return tx.Commit()
+		}
+		if hidden {
+			return platform.ErrConflict
+		}
+	}
+	if p.Category != "" && len(p.IDs) == 0 {
+		return platform.ErrInvalid
 	}
 	if _, e = tx.ExecContext(ctx, "DELETE FROM playlist_items WHERE playlist_id=?", p.ID); e != nil {
 		return e

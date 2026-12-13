@@ -170,6 +170,12 @@ func (s Service) Apply(ctx context.Context, actor, action, text string, ids []st
 		if n != 1 {
 			return platform.ErrConflict
 		}
+		// A stale projection must not erase songs restored between reading and saving a playlist.
+		if action == "publish" || action == "unpublish" {
+			if _, e = tx.ExecContext(ctx, `UPDATE playlists p JOIN playlist_items i ON p.id=i.playlist_id SET p.version=p.version+1 WHERE i.song_id=?`, id); e != nil {
+				return e
+			}
+		}
 		if _, e = tx.ExecContext(ctx, "INSERT INTO audit_log(actor,action,target) VALUES (?,?,?)", actor, action, id); e != nil {
 			return e
 		}

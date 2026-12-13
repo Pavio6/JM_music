@@ -142,7 +142,7 @@ export function Curator({
           {t("Public")}
         </label>
         <button
-          disabled={busy || !order.length || (!!id && !current)}
+          disabled={busy || (!order.length && !id) || (!!id && !current)}
           className="primary"
         >
           {t("Save")}

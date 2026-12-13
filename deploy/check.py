@@ -255,7 +255,17 @@ assert user.call(path, {})["url"]
 other = admin.call("/admin/albums", dict(name="Other", artistId=artist["id"]))
 action("moveTrack", [song], other["id"], 409)
 action("retire", [song], expect=409)
+preserved = uuid.uuid4().hex
+edit = "/me/playlists/" + preserved
+user.call(edit, playlist, "PUT", 204)
 action("unpublish", [song])
+projected = next(
+    p for p in user.call("/me/library")["playlists"] if p["id"] == preserved
+)
+assert projected["version"] == 2 and not projected["ids"]
+user.call(edit, dict(playlist, version=2), "PUT", 409)
+renamed = dict(playlist, version=2, name=name + " edited", ids=[])
+user.call(edit, renamed, "PUT", 204)
 action("retire", [song])
 action("publish", [song], expect=409)
 action("recover", [song])
@@ -265,6 +275,16 @@ action("removePlacement", [song])
 user.call(path, {}, expect=404)
 assert not user.call("/search?ids=" + song)
 action("publish", [song])
+user.call(edit, dict(renamed, version=3), "PUT", 409)
+restored = next(
+    p for p in user.call("/me/library")["playlists"] if p["id"] == preserved
+)
+assert (
+    restored["version"] == 4
+    and restored["ids"] == [song, song]
+    and restored["name"] == renamed["name"]
+)
+user.call(edit + "?version=4", method="DELETE", expect=204)
 assert user.call("/search?ids=" + song)[0]["albumId"] == other["id"]
 for section in ["Videos", "Category+mix", "Open+feedback", "Replied+feedback"]:
     assert "total" in admin.call("/admin/operations?section=" + section + "&page=1")

@@ -218,7 +218,7 @@ export function LibraryPanel({
   const rows = ids.map((i) => byID.get(i)).filter((s): s is Song => !!s);
   const liked = selected && data.data?.saved.includes(selected.id);
   function move(i: number, j: number) {
-    if (!selected) return;
+    if (!selected || rows.length !== ids.length) return;
     const order = [...ids];
     const [entry] = order.splice(i, 1);
     if (j >= 0) order.splice(j, 0, entry);
@@ -422,21 +422,23 @@ export function LibraryPanel({
               <>
                 <button
                   aria-label={t("Move up")}
-                  disabled={busy || i === 0}
+                  disabled={busy || rows.length !== ids.length || i === 0}
                   onClick={() => move(i, i - 1)}
                 >
                   <ArrowUp />
                 </button>
                 <button
                   aria-label={t("Move down")}
-                  disabled={busy || i === rows.length - 1}
+                  disabled={
+                    busy || rows.length !== ids.length || i === rows.length - 1
+                  }
                   onClick={() => move(i, i + 1)}
                 >
                   <ArrowDown />
                 </button>
                 <button
                   aria-label={t("Remove")}
-                  disabled={busy}
+                  disabled={busy || rows.length !== ids.length}
                   onClick={() => move(i, -1)}
                 >
                   <Trash2 />
