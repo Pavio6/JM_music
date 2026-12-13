@@ -69,6 +69,7 @@ void i18n.use(initReactI18next).init({
         Reload: "重新加载",
         "Playback failed. Try again.": "播放失败，请重试。",
         "Queue changed. Reload to sync.": "队列有变更，请刷新同步。",
+        "Could not save queue. Try again.": "播放队列保存失败，请重试。",
         "Load failed": "加载失败",
         "No track selected": "还未选择歌曲",
         "All tracks": "全部歌曲",

@@ -98,13 +98,13 @@ function Listen({ logout }: { logout: () => void }) {
       s,
     ]),
   );
-  const list = queued
-    ? (queue?.ids
-        .map((id) => byID.get(id))
-        .filter((song): song is Song => !!song) ?? [])
-    : query
-      ? (results.data ?? [])
-      : tracks;
+  // Never write a partially hydrated queue back as if the missing songs were removed.
+  const entries =
+    queue?.ids
+      .map((id) => byID.get(id))
+      .filter((song): song is Song => !!song) ?? [];
+  const incomplete = entries.length !== queue?.ids.length;
+  const list = queued ? entries : query ? (results.data ?? []) : tracks;
   const current = queue ? byID.get(queue.ids[queue.current]) : undefined;
   useEffect(() => {
     const started = () => setPlaying(true);
@@ -176,17 +176,18 @@ function Listen({ logout }: { logout: () => void }) {
       if (lifetime.signal.aborted) return;
       setSaved(next);
       void play(items[index].id);
-    } catch {
-      setMessage("Queue changed. Reload to sync.");
+    } catch (e) {
+      setMessage(
+        e instanceof Error && e.message === "conflict"
+          ? "Queue changed. Reload to sync."
+          : "Could not save queue. Try again.",
+      );
     } finally {
       setPending(false);
     }
   }
   function step(direction: number) {
-    if (!queue || !queue.ids.length) return;
-    const entries = queue.ids
-      .map((id) => byID.get(id))
-      .filter((s): s is Song => !!s);
+    if (!queue || incomplete || !entries.length) return;
     void select(
       entries,
       (queue.current + direction + entries.length) % entries.length,
@@ -210,7 +211,7 @@ function Listen({ logout }: { logout: () => void }) {
   const controls = (
     <div className="controls">
       <button
-        disabled={!current || pending}
+        disabled={!current || pending || incomplete}
         aria-label={t("Previous")}
         onClick={() => step(-1)}
       >
@@ -225,7 +226,7 @@ function Listen({ logout }: { logout: () => void }) {
         {playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
       </button>
       <button
-        disabled={!current || pending}
+        disabled={!current || pending || incomplete}
         aria-label={t("Next")}
         onClick={() => step(1)}
       >
@@ -286,7 +287,8 @@ function Listen({ logout }: { logout: () => void }) {
         {(library.error ||
           initial.error ||
           results.error ||
-          restored.error) && (
+          restored.error ||
+          (incomplete && restored.isSuccess)) && (
           <p role="alert">
             {t("Load failed")}{" "}
             <button onClick={() => location.reload()}>{t("Reload")}</button>
@@ -389,7 +391,7 @@ function Listen({ logout }: { logout: () => void }) {
             <button
               className="track"
               key={`${song.id}-${i}`}
-              disabled={pending || !queue}
+              disabled={pending || !queue || (queued && incomplete)}
               onClick={() => void select(list, i)}
             >
               <small>

@@ -8,6 +8,21 @@ async function signIn(page: Page, studio = false) {
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
+test("session lookup failure offers retry instead of requesting credentials", async ({
+  page,
+}) => {
+  await page.route(
+    "**/api/v1/me",
+    (route) => route.fulfill({ status: 502, body: "" }),
+    { times: 1 },
+  );
+  await page.goto("http://127.0.0.1:5173");
+  await expect(page.getByRole("alert")).toContainText("Load failed");
+  await expect(page.getByLabel("Password")).toHaveCount(0);
+  await page.getByRole("button", { name: "Reload" }).click();
+  await expect(page.getByLabel("Password")).toBeVisible();
+});
+
 test("publish, search, play across navigation and restore a paused queue", async ({
   page,
   context,
@@ -35,6 +50,7 @@ test("publish, search, play across navigation and restore a paused queue", async
       .setInputFiles(`../.local/sample/orbit.${ext}`);
   await shot(page, "publish");
   await page.getByRole("button", { name: "Create draft" }).click();
+  await expect(page.getByLabel("Track title")).toBeDisabled();
   const row = page.locator("article").filter({ hasText: title });
   await row.getByRole("button", { name: "Preview" }).click();
   await expect
@@ -100,4 +116,25 @@ test("publish, search, play across navigation and restore a paused queue", async
       .toBeLessThanOrEqual(width);
     if (width === 390) await shot(listener, "mobile");
   }
+  await listener.setViewportSize({ width: 1440, height: 820 });
+  // Simulate one unavailable older song without changing the persisted queue.
+  await listener.route(
+    "**/api/v1/me/queue",
+    async (route) => {
+      const response = await route.fetch();
+      const queue = await response.json();
+      queue.ids.push("0".repeat(32));
+      await route.fulfill({ response, json: queue });
+    },
+    { times: 1 },
+  );
+  await listener.reload();
+  await expect(listener.getByRole("alert")).toContainText("Load failed");
+  await expect(listener.locator("footer")).toContainText(title);
+  await expect(
+    listener.getByRole("button", { name: "Next", exact: true }),
+  ).toBeDisabled();
+  await expect(
+    listener.locator(".track").filter({ hasText: title }),
+  ).toBeDisabled();
 });
