@@ -71,6 +71,14 @@ func (s Service) Process(ctx context.Context) error {
 	if e != nil {
 		return e
 	}
+	// A timed-out or crashed worker may never persist its final failure.
+	const maxAttempts = 3
+	if attempt >= maxAttempts {
+		if _, e = tx.ExecContext(ctx, `UPDATE assets SET status='failed' WHERE id=?`, id); e != nil {
+			return e
+		}
+		return tx.Commit()
+	}
 	_, e = tx.ExecContext(ctx, `UPDATE assets SET status='processing',attempt=attempt+1,available_at=NOW()+INTERVAL 2 MINUTE WHERE id=?`, id)
 	if e != nil {
 		return e
@@ -92,7 +100,7 @@ func (s Service) Process(ctx context.Context) error {
 	}
 	if err != nil {
 		status = "queued"
-		if errors.Is(err, platform.ErrInvalid) || attempt >= 2 {
+		if errors.Is(err, platform.ErrInvalid) || attempt+1 >= maxAttempts {
 			status = "failed"
 		}
 	}
