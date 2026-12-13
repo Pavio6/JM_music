@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -17,12 +18,15 @@ import (
 
 type Service struct{ DB *sql.DB }
 type Playlist struct {
-	ID, Name     string
-	IDs          []string
-	Version      int
-	Public, Mine bool
+	Liked                     bool
+	ID, Name, Category, Label string
+	IDs                       []string
+	Version                   int
+	Public, Mine              bool
 }
+type Artist struct{ ID, Name string }
 type Snapshot struct {
+	Artists, TopArtists                                  []Artist
 	Playlists                                            []Playlist
 	Favorites, Saved, Recent, Top, Hot, Rising, Releases []string
 	TodayMS                                              int64
@@ -59,6 +63,15 @@ func (s Service) Save(ctx context.Context, user string, p Playlist) error {
 		return e
 	}
 	defer tx.Rollback()
+	if p.Category != "" {
+		if !validID.MatchString(p.Category) || (len(p.IDs) == 0 && p.Version == 0) {
+			return platform.ErrInvalid
+		}
+		var category string
+		if e = tx.QueryRowContext(ctx, `SELECT t.id FROM taxonomy t JOIN accounts a ON a.id=? WHERE t.id=? AND a.role='admin' AND a.enabled AND NOT a.read_only FOR SHARE`, user, p.Category).Scan(&category); e != nil {
+			return e
+		}
+	}
 	if p.Version == 0 {
 		_, e = tx.ExecContext(ctx, "INSERT INTO playlists(id,owner_id,name,shared,version) VALUES(?,?,?,?,1)", p.ID, user, p.Name, p.Public)
 	} else {
@@ -67,6 +80,48 @@ func (s Service) Save(ctx context.Context, user string, p Playlist) error {
 	}
 	if e != nil {
 		return e
+	}
+	if p.Category != "" {
+		if _, e = tx.ExecContext(ctx, "UPDATE playlists SET category=? WHERE id=?", p.Category, p.ID); e != nil {
+			return e
+		}
+		if _, e = tx.ExecContext(ctx, `INSERT INTO audit_log(actor,action,target) VALUES(?,'curate',?)`, user, p.ID); e != nil {
+			return e
+		}
+	}
+	// Metadata edits round-trip only visible IDs. Never rewrite the hidden positions from that projection.
+	if p.Version > 0 {
+		rows, err := tx.QueryContext(ctx, `SELECT i.song_id,s.status='published' FROM playlist_items i JOIN songs s ON i.song_id=s.id WHERE i.playlist_id=? ORDER BY i.position FOR SHARE`, p.ID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		var visible []string
+		hidden := false
+		for rows.Next() {
+			var id string
+			var available bool
+			if err = rows.Scan(&id, &available); err != nil {
+				return err
+			}
+			if available {
+				visible = append(visible, id)
+			} else {
+				hidden = true
+			}
+		}
+		if err = rows.Err(); err != nil {
+			return err
+		}
+		if slices.Equal(visible, p.IDs) {
+			return tx.Commit()
+		}
+		if hidden {
+			return platform.ErrConflict
+		}
+	}
+	if p.Category != "" && len(p.IDs) == 0 {
+		return platform.ErrInvalid
 	}
 	if _, e = tx.ExecContext(ctx, "DELETE FROM playlist_items WHERE playlist_id=?", p.ID); e != nil {
 		return e
@@ -106,7 +161,7 @@ func (s Service) Delete(ctx context.Context, user, id string, version int) error
 	return tx.Commit()
 }
 func (s Service) Favorite(ctx context.Context, user, kind, id string, keep bool) error {
-	if !validID.MatchString(id) || (kind != "song" && kind != "playlist") {
+	if !validID.MatchString(id) || (kind != "song" && kind != "playlist" && kind != "artist") {
 		return platform.ErrInvalid
 	}
 	if !keep {
@@ -115,6 +170,9 @@ func (s Service) Favorite(ctx context.Context, user, kind, id string, keep bool)
 	}
 	visibility := "SELECT ?,?,id FROM songs WHERE id=? AND status='published'"
 	args := []any{user, kind, id}
+	if kind == "artist" {
+		visibility = "SELECT ?,?,a.id FROM artists a WHERE a.id=? AND EXISTS(SELECT 1 FROM albums b JOIN songs s ON s.album_id=b.id WHERE b.artist_id=a.id AND s.status='published')"
+	}
 	if kind == "playlist" {
 		visibility = "SELECT ?,?,id FROM playlists WHERE id=? AND (shared OR owner_id=?)"
 		args = append(args, user)
@@ -145,25 +203,59 @@ func (s Service) Listen(ctx context.Context, user, event, song string, elapsed i
 	}
 	defer tx.Rollback()
 	var duration int
-	if e = tx.QueryRowContext(ctx, `SELECT a.duration_ms FROM songs s JOIN assets a ON a.id=s.audio_id WHERE s.id=? AND s.status='published' FOR SHARE`, song).Scan(&duration); e != nil {
+	var received time.Time
+	if e = tx.QueryRowContext(ctx, `SELECT a.duration_ms,UTC_TIMESTAMP(3) FROM songs s JOIN assets a ON a.id=s.audio_id WHERE s.id=? AND s.status='published' FOR SHARE`, song).Scan(&duration, &received); e != nil {
 		return e
 	}
 	if elapsed > duration {
 		return platform.ErrInvalid
 	}
-	credited := elapsed >= min(30000, (duration+1)/2)
-	_, e = tx.ExecContext(ctx, `INSERT INTO listens(user_id,event_id,song_id,elapsed_ms,credited,started_at) VALUES(?,?,?,?,?,UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE elapsed_ms=GREATEST(elapsed_ms,?),credited=credited OR ?`, user, event, song, elapsed, credited, elapsed, credited)
+	if e = recordListen(ctx, tx, user, event, song, elapsed, elapsed >= min(30000, (duration+1)/2), received); e != nil {
+		return e
+	}
+	return tx.Commit()
+}
+
+func recordListen(ctx context.Context, tx *sql.Tx, user, event, song string, elapsed int, credited bool, received time.Time) error {
+	// Lock the event before computing the delta, including concurrent first reports.
+	start := received.Add(-time.Duration(elapsed) * time.Millisecond)
+	_, e := tx.ExecContext(ctx, `INSERT INTO listens(user_id,event_id,song_id,elapsed_ms,credited,started_at) VALUES(?,?,?,0,FALSE,?) ON DUPLICATE KEY UPDATE event_id=event_id`, user, event, song, start)
 	if e != nil {
 		return e
 	}
 	var stored string
-	if e = tx.QueryRowContext(ctx, "SELECT song_id FROM listens WHERE user_id=? AND event_id=?", user, event).Scan(&stored); e != nil {
+	var previous int
+	var wasCredited bool
+	if e = tx.QueryRowContext(ctx, "SELECT song_id,elapsed_ms,credited FROM listens WHERE user_id=? AND event_id=? FOR UPDATE", user, event).Scan(&stored, &previous, &wasCredited); e != nil {
 		return e
 	}
 	if stored != song {
 		return platform.ErrConflict
 	}
-	return tx.Commit()
+	if elapsed <= previous {
+		return nil
+	}
+	if _, e = tx.ExecContext(ctx, `UPDATE listens SET elapsed_ms=?,credited=credited OR ? WHERE user_id=? AND event_id=?`, elapsed, credited, user, event); e != nil {
+		return e
+	}
+	// Anchor only the new audible interval at server receipt. Gaps between reports may be pauses.
+	for cursor := received.Add(-time.Duration(elapsed-previous) * time.Millisecond); cursor.Before(received); {
+		day := cursor.UTC().Truncate(24 * time.Hour)
+		end := day.Add(24 * time.Hour)
+		if end.After(received) {
+			end = received
+		}
+		ms := end.Sub(cursor).Milliseconds()
+		if _, e = tx.ExecContext(ctx, `INSERT INTO listen_days(user_id,play_day,event_id,elapsed_ms) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE elapsed_ms=elapsed_ms+?`, user, day, event, ms, ms); e != nil {
+			return e
+		}
+		cursor = end
+	}
+	// The archive counts starts, not duration buckets. A crossing must not create a second play.
+	if credited && !wasCredited {
+		_, e = tx.ExecContext(ctx, `INSERT INTO pending_days SELECT DATE(started_at) FROM listens WHERE user_id=? AND event_id=? ON DUPLICATE KEY UPDATE play_day=play_day`, user, event)
+	}
+	return e
 }
 
 func (s Service) Snapshot(ctx context.Context, user string) (Snapshot, error) {
@@ -173,10 +265,12 @@ func (s Service) Snapshot(ctx context.Context, user string) (Snapshot, error) {
 		return out, e
 	}
 	defer tx.Rollback()
-	rows, e := tx.QueryContext(ctx, `SELECT p.id,p.name,p.version,p.shared,p.owner_id=?,s.id FROM
- (SELECT * FROM playlists WHERE owner_id=? OR shared ORDER BY owner_id=? DESC,updated_at DESC,id LIMIT 100) p
+	rows, e := tx.QueryContext(ctx, `SELECT p.id,p.name,p.version,p.shared,p.owner_id=?,s.id,COALESCE(t.id,''),COALESCE(t.name,''),f.target_id IS NOT NULL FROM
+ (SELECT * FROM playlists WHERE owner_id=? OR shared ORDER BY owner_id=? DESC,category IS NOT NULL DESC,updated_at DESC,id LIMIT 100) p
+ LEFT JOIN taxonomy t ON p.category=t.id
+ LEFT JOIN favorites f ON f.user_id=? AND f.kind='playlist' AND f.target_id=p.id
  LEFT JOIN playlist_items i ON i.playlist_id=p.id LEFT JOIN songs s ON s.id=i.song_id AND s.status='published'
- ORDER BY p.owner_id=? DESC,p.updated_at DESC,p.id,i.position`, user, user, user, user)
+ ORDER BY p.owner_id=? DESC,p.updated_at DESC,p.id,i.position`, user, user, user, user, user)
 	if e != nil {
 		return out, e
 	}
@@ -184,7 +278,7 @@ func (s Service) Snapshot(ctx context.Context, user string) (Snapshot, error) {
 	for rows.Next() {
 		var p Playlist
 		var song sql.NullString
-		if e = rows.Scan(&p.ID, &p.Name, &p.Version, &p.Public, &p.Mine, &song); e != nil {
+		if e = rows.Scan(&p.ID, &p.Name, &p.Version, &p.Public, &p.Mine, &song, &p.Category, &p.Label, &p.Liked); e != nil {
 			return out, e
 		}
 		n := len(out.Playlists)
@@ -200,7 +294,7 @@ func (s Service) Snapshot(ctx context.Context, user string) (Snapshot, error) {
 	if e = rows.Err(); e != nil {
 		return out, e
 	}
-	if e = tx.QueryRowContext(ctx, "SELECT COALESCE(SUM(elapsed_ms),0) FROM listens WHERE user_id=? AND started_at>=UTC_DATE()", user).Scan(&out.TodayMS); e != nil {
+	if e = tx.QueryRowContext(ctx, "SELECT COALESCE(SUM(elapsed_ms),0) FROM listen_days WHERE user_id=? AND play_day=UTC_DATE()", user).Scan(&out.TodayMS); e != nil {
 		return out, e
 	}
 	// Use one read snapshot so the charts and library agree on publication status.
@@ -233,6 +327,36 @@ func (s Service) Snapshot(ctx context.Context, user string) (Snapshot, error) {
 		if e = r.Err(); e != nil {
 			return out, e
 		}
+	}
+	artists, e := tx.QueryContext(ctx, `SELECT a.id,a.name FROM favorites f JOIN artists a ON a.id=f.target_id WHERE f.user_id=? AND f.kind='artist' AND EXISTS(SELECT 1 FROM albums b JOIN songs s ON s.album_id=b.id WHERE b.artist_id=a.id AND s.status='published') ORDER BY f.created_at DESC,a.id LIMIT 100`, user)
+	if e != nil {
+		return out, e
+	}
+	defer artists.Close()
+	for artists.Next() {
+		var a Artist
+		if e = artists.Scan(&a.ID, &a.Name); e != nil {
+			return out, e
+		}
+		out.Artists = append(out.Artists, a)
+	}
+	if e = artists.Err(); e != nil {
+		return out, e
+	}
+	leaders, e := tx.QueryContext(ctx, `SELECT a.id,a.name FROM listens l JOIN songs s ON l.song_id=s.id JOIN albums b ON s.album_id=b.id JOIN artists a ON b.artist_id=a.id WHERE l.user_id=? AND l.credited AND s.status='published' GROUP BY a.id ORDER BY COUNT(*) DESC,a.id LIMIT 10`, user)
+	if e != nil {
+		return out, e
+	}
+	defer leaders.Close()
+	for leaders.Next() {
+		var a Artist
+		if e = leaders.Scan(&a.ID, &a.Name); e != nil {
+			return out, e
+		}
+		out.TopArtists = append(out.TopArtists, a)
+	}
+	if e = leaders.Err(); e != nil {
+		return out, e
 	}
 	return out, tx.Commit()
 }

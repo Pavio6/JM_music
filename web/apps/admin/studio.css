@@ -101,6 +101,19 @@ article .primary {
   font-size: 13px;
   padding: 8px;
 }
+.schedule {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 14px;
+  align-items: end;
+  padding: 20px;
+  border-radius: 16px;
+  margin-bottom: 24px;
+  background: var(--panel);
+}
+.schedule label {
+  min-width: 0;
+}
 .operations {
   max-width: 1280px;
   margin: auto;

@@ -28,7 +28,13 @@ import {
 import { api, unwrap, grant, type Queue, type Song } from "@jm/api-client";
 import { Access, Brand, time, Tools } from "@jm/ui";
 import { Community } from "./Community";
-import { LibraryPanel, Like, useLibrary, useListening } from "./Library";
+import {
+  LibraryPanel,
+  Like,
+  useLibrary,
+  useListening,
+  recordStart,
+} from "./Library";
 import { Lyrics } from "./Lyrics";
 import { MediaActions } from "./MediaActions";
 import { advance, type Step } from "./playback";
@@ -74,8 +80,20 @@ function Listen({ logout }: { logout: () => void }) {
   const personal = useLibrary();
   const shelf = loc.pathname === "/library";
   const queued = loc.pathname === "/queue";
-  const collection = loc.pathname === "/playlists/latest";
+  const artist = loc.pathname.match(/^\/artists\/([a-f0-9]{32})$/)?.[1];
+  const album = loc.pathname.match(/^\/albums\/([a-f0-9]{32})$/)?.[1];
+  const collection =
+    !!artist || !!album || loc.pathname === "/playlists/latest";
   const query = new URLSearchParams(loc.search).get("q") || "";
+  const fields = {
+    all: "All tracks",
+    track: "Track",
+    artist: "Artist",
+    album: "Album",
+    video: "Music video",
+  } as const;
+  const [field, setField] = useState<keyof typeof fields>("all");
+  const filtered = !!artist || !!album || !!query;
   const [audio] = useState(() => new Audio());
   const listen = useListening(audio);
   const [playing, setPlaying] = useState(false);
@@ -83,6 +101,7 @@ function Listen({ logout }: { logout: () => void }) {
   const [lyrics, setLyrics] = useState<string | null | undefined>("");
   const [history, setHistory] = useState<number[]>([]);
   const [ended, setEnded] = useState(false);
+  const [queueConflict, setQueueConflict] = useState(false);
   const [saved, setSaved] = useState<Queue>();
   const [pending, setPending] = useState(false);
   const version = useRef(0);
@@ -95,10 +114,17 @@ function Listen({ logout }: { logout: () => void }) {
     queryFn: () => unwrap(api.GET("/search")),
   });
   const results = useQuery({
-    queryKey: ["search", query],
-    enabled: !!query,
+    queryKey: ["catalog", "search", query, field, artist, album],
+    enabled: filtered,
     queryFn: ({ signal }) =>
-      unwrap(api.GET("/search", { params: { query: { q: query } }, signal })),
+      unwrap(
+        api.GET("/search", {
+          params: {
+            query: { q: query, artist, album, field: query ? field : "all" },
+          },
+          signal,
+        }),
+      ),
   });
   const initial = useQuery({
     queryKey: ["queue"],
@@ -107,17 +133,45 @@ function Listen({ logout }: { logout: () => void }) {
   });
   const queue = saved ?? initial.data;
   const tracks = library.data ?? [];
-  // A restored queue may include songs outside the latest hundred releases.
-  const recent = new Set(tracks.map((s) => s.id));
-  const missing = queue?.ids.filter((id) => !recent.has(id)).join(",") ?? "";
-  const restored = useQuery({
-    queryKey: ["queue-tracks", missing],
-    enabled: !!missing && library.isSuccess,
+  const [category, setCategory] = useState("");
+  const shared =
+    personal.data.data?.playlists.filter((p) => p.public && p.ids.length) ?? [];
+  const covers = Array.from(new Set(shared.map((p) => p.ids[0])));
+  const shelfSongs = useQuery({
+    queryKey: ["shelf", covers],
+    enabled: loc.pathname === "/" && covers.length > 0,
     queryFn: () =>
-      unwrap(api.GET("/search", { params: { query: { ids: missing } } })),
+      unwrap(
+        api.GET("/search", { params: { query: { ids: covers.join(",") } } }),
+      ),
+  });
+  const trending = useQuery({
+    queryKey: ["trending", personal.data.data?.hot],
+    enabled: loc.pathname === "/" && !!personal.data.data?.hot.length,
+    queryFn: () =>
+      unwrap(
+        api.GET("/search", {
+          params: { query: { ids: personal.data.data!.hot.join(",") } },
+        }),
+      ),
+  });
+  const hotArtists = new Map(
+    (personal.data.data?.hot ?? []).flatMap((id) => {
+      const s = trending.data?.find((row) => row.id === id);
+      return s ? [[s.artistId, s.artist] as const] : [];
+    }),
+  );
+  // Queue metadata must survive navigation and reflect withdrawals independently of the home feed.
+  const recent = new Set(tracks.map((s) => s.id));
+  const ids = [...new Set(queue?.ids)].join(",");
+  const restored = useQuery({
+    queryKey: ["catalog", "queue-tracks", ids],
+    enabled: !!ids,
+    queryFn: ({ signal }) =>
+      unwrap(api.GET("/search", { params: { query: { ids } }, signal })),
   });
   const byID = new Map(
-    [...tracks, ...(results.data ?? []), ...(restored.data ?? [])].map((s) => [
+    (restored.data ?? [...tracks, ...(results.data ?? [])]).map((s) => [
       s.id,
       s,
     ]),
@@ -128,7 +182,7 @@ function Listen({ logout }: { logout: () => void }) {
       .map((id) => byID.get(id))
       .filter((song): song is Song => !!song) ?? [];
   const incomplete = entries.length !== queue?.ids.length;
-  const list = queued ? entries : query ? (results.data ?? []) : tracks;
+  const list = queued ? entries : filtered ? (results.data ?? []) : tracks;
   const current = queue ? byID.get(queue.ids[queue.current]) : undefined;
   useEffect(() => {
     const started = () => setPlaying(true);
@@ -154,7 +208,12 @@ function Listen({ logout }: { logout: () => void }) {
       audio.load();
     };
   }, [audio, lifetime]);
-  async function play(id: string, resumeAt = 0, renewed = false) {
+  async function play(
+    id: string,
+    resumeAt = 0,
+    renewed = false,
+    playlist?: string,
+  ) {
     const request = ++version.current;
     setMessage("");
     audio.pause();
@@ -187,6 +246,8 @@ function Listen({ logout }: { logout: () => void }) {
           });
       else setLyrics("");
       await audio.play();
+      if (playlist && request === version.current)
+        recordStart("playlist", playlist);
     } catch {
       if (request === version.current) {
         setLyrics((value) => value ?? null);
@@ -194,7 +255,12 @@ function Listen({ logout }: { logout: () => void }) {
       }
     }
   }
-  async function save(body: Queue, positions: number[], start = true) {
+  async function save(
+    body: Queue,
+    positions: number[],
+    action: "play" | "keep" | "reset" = "play",
+    playlist?: string,
+  ) {
     if (pending) return;
     setPending(true);
     setMessage("");
@@ -202,11 +268,15 @@ function Listen({ logout }: { logout: () => void }) {
       const next = await unwrap(api.PUT("/me/queue", { body }));
       if (lifetime.signal.aborted) return;
       // Commit shuffle history only after the versioned queue write succeeds.
+      setQueueConflict(false);
       setSaved(next);
       setHistory(positions);
       if (
         !next.ids.length ||
-        (!start && source.current && source.current !== next.ids[next.current])
+        action === "reset" ||
+        (action === "keep" &&
+          source.current &&
+          source.current !== next.ids[next.current])
       ) {
         version.current++;
         audio.pause();
@@ -214,10 +284,13 @@ function Listen({ logout }: { logout: () => void }) {
         audio.load();
         source.current = "";
         setLyrics("");
-      } else if (start) void play(next.ids[next.current]);
+      } else if (action === "play")
+        void play(next.ids[next.current], 0, false, playlist);
     } catch (e) {
+      const conflict = e instanceof Error && e.message === "conflict";
+      if (conflict) setQueueConflict(true);
       setMessage(
-        e instanceof Error && e.message === "conflict"
+        conflict
           ? "Queue changed. Reload to sync."
           : "Could not save queue. Try again.",
       );
@@ -225,7 +298,7 @@ function Listen({ logout }: { logout: () => void }) {
       setPending(false);
     }
   }
-  function select(items: Song[], index: number) {
+  function select(items: Song[], index: number, playlist?: string) {
     if (!queue || !items[index]) return;
     const positions =
       queued && queue.mode === "shuffle"
@@ -236,6 +309,8 @@ function Listen({ logout }: { logout: () => void }) {
     void save(
       { ...queue, ids: items.map((s) => s.id), current: index },
       positions,
+      "play",
+      playlist,
     );
   }
   function editQueue(song: Song, index: number) {
@@ -243,7 +318,7 @@ function Listen({ logout }: { logout: () => void }) {
     const ids = [...queue.ids];
     if (!queued) {
       ids.splice(queue.current + 1, 0, song.id);
-      void save({ ...queue, ids }, [], false);
+      void save({ ...queue, ids }, [], "keep");
       return;
     }
     ids.splice(index, 1);
@@ -254,7 +329,8 @@ function Listen({ logout }: { logout: () => void }) {
     void save(
       { ...queue, ids, current: next },
       [],
-      playing && index === queue.current,
+      // Removing the current position ends its session even if the next ID is identical.
+      index !== queue.current ? "keep" : playing ? "play" : "reset",
     );
   }
   function step(action: Step) {
@@ -270,7 +346,8 @@ function Listen({ logout }: { logout: () => void }) {
   }, [audio]);
   const finish = useEffectEvent(() => {
     setEnded(false);
-    if (!message) step("ended");
+    // A transient write failure leaves the committed queue usable; a stale version does not.
+    if (!queueConflict) step("ended");
   });
   useEffect(() => {
     // The song can finish while a mode change is in flight. Use the committed mode.
@@ -322,14 +399,37 @@ function Listen({ logout }: { logout: () => void }) {
         title={`${t(mode.label)} → ${t(modes[mode.next].label)}`}
         disabled={!queue || pending || incomplete}
         onClick={() =>
-          queue && void save({ ...queue, mode: mode.next }, [], false)
+          queue && void save({ ...queue, mode: mode.next }, [], "keep")
         }
       >
         <ModeIcon />
       </button>
     </div>
   );
-  const featured = list[0];
+  const home = loc.pathname === "/";
+  const [slot, setSlot] = useState(0);
+  const placements = useQuery({
+    queryKey: ["placements"],
+    enabled: home,
+    refetchInterval: 30000,
+    queryFn: async ({ signal }) => {
+      const active = await unwrap(api.GET("/me/placements", { signal }));
+      if (!active.length) return [];
+      const songs = await unwrap(
+        api.GET("/search", {
+          signal,
+          params: { query: { ids: active.map((a) => a.id).join(",") } },
+        }),
+      );
+      return active.flatMap((a) => {
+        const song = songs.find((s) => s.id === a.id);
+        return song ? [{ song, label: a.name }] : [];
+      });
+    },
+  });
+  const cards = home && !placements.error ? (placements.data ?? []) : [];
+  const spotlight = cards[slot] ?? cards[0];
+  const featured = spotlight?.song ?? list[0];
   const empty = queued
     ? "Your queue is empty"
     : query
@@ -424,12 +524,57 @@ function Listen({ logout }: { logout: () => void }) {
           />
         ) : (
           <>
+            {query && (
+              <div className="tabs">
+                {(Object.keys(fields) as (keyof typeof fields)[]).map((k) => (
+                  <button
+                    key={k}
+                    aria-pressed={field === k}
+                    onClick={() => setField(k)}
+                  >
+                    {t(fields[k])}
+                  </button>
+                ))}
+              </div>
+            )}
             {collection && featured && (
               <section className="collection">
                 <img src={featured.cover} alt="" />
                 <div>
-                  <small>JM MUSIC / {t("Playlist")}</small>
-                  <h1>{t("New releases")}</h1>
+                  <small>
+                    JM MUSIC /{" "}
+                    {t(artist ? "Artist" : album ? "Album" : "Playlist")}
+                  </small>
+                  <h1>
+                    {artist
+                      ? featured.artist
+                      : album
+                        ? featured.album
+                        : t("New releases")}
+                  </h1>
+                  {artist && (
+                    <button
+                      disabled={personal.busy || !personal.data.data}
+                      aria-pressed={featured.artistFollowed}
+                      onClick={() =>
+                        void personal.favorite(
+                          "artist",
+                          artist,
+                          featured.artistFollowed,
+                        )
+                      }
+                    >
+                      {t(featured.artistFollowed ? "Unfollow" : "Follow")}
+                    </button>
+                  )}
+                  {album && (
+                    <NavLink
+                      className="credit-link"
+                      to={"/artists/" + featured.artistId}
+                    >
+                      {featured.artist}
+                    </NavLink>
+                  )}
                   <p>
                     {list.length} ·{" "}
                     {time(list.reduce((n, s) => n + s.durationMs, 0) / 1000)}
@@ -456,7 +601,10 @@ function Listen({ logout }: { logout: () => void }) {
                   }
                 />
                 <div className="info">
-                  <span>JM SELECTS &nbsp; / &nbsp; 01</span>
+                  <span>
+                    {spotlight?.label || "JM SELECTS"} /{" "}
+                    {String(cards.indexOf(spotlight) + 1 || 1).padStart(2, "0")}
+                  </span>
                   <h1>{featured?.name || t("Discover")}</h1>
                   <p>
                     {featured
@@ -467,11 +615,29 @@ function Listen({ logout }: { logout: () => void }) {
                     <button
                       className="primary"
                       disabled={pending || !queue}
-                      onClick={() => void select(list, 0)}
+                      onClick={() =>
+                        spotlight
+                          ? select([spotlight.song], 0)
+                          : select(list, 0)
+                      }
                     >
                       <Play fill="currentColor" />
                       {t("Listen now")}
                     </button>
+                  )}
+                  {cards.length > 1 && (
+                    <div>
+                      {cards.map((c, i) => (
+                        <button
+                          key={c.song.id}
+                          onClick={() => setSlot(i)}
+                          aria-pressed={c === spotlight}
+                          aria-label={c.label}
+                        >
+                          {i + 1}
+                        </button>
+                      ))}
+                    </div>
                   )}
                 </div>
                 <div className="sleeve">
@@ -482,6 +648,94 @@ function Listen({ logout }: { logout: () => void }) {
                       <div className="disc" />
                     </div>
                   )}
+                </div>
+              </section>
+            )}
+            {home && shared.length > 0 && (
+              <section>
+                <h2>{t("Playlist square")}</h2>
+                <div className="tabs">
+                  <button
+                    onClick={() => setCategory("")}
+                    aria-pressed={!category}
+                  >
+                    {t("Playlists")}
+                  </button>
+                  {[
+                    ...new Map(
+                      shared
+                        .filter((p) => p.category)
+                        .map((p) => [p.category!, p.label]),
+                    ).entries(),
+                  ].map(([key, label]) => (
+                    <button
+                      aria-pressed={category === key}
+                      key={key}
+                      onClick={() => setCategory(key)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div className="shelves">
+                  {shared
+                    .filter((p) => !category || p.category === category)
+                    .sort((a, b) => Number(!!b.category) - Number(!!a.category))
+                    .map((p) => {
+                      const song = shelfSongs.data?.find(
+                        (s) => s.id === p.ids[0],
+                      );
+                      return (
+                        <NavLink key={p.id} to={"/library?playlist=" + p.id}>
+                          {song && (
+                            <img loading="lazy" src={song.cover} alt="" />
+                          )}
+                          <b>{p.name}</b>
+                          <small>
+                            {p.category
+                              ? t("Editors’ picks") + " · " + p.label
+                              : t("Playlist")}{" "}
+                            · {p.ids.length}
+                          </small>
+                        </NavLink>
+                      );
+                    })}
+                </div>
+              </section>
+            )}
+            {featured && !queued && !query && (
+              <div className="tabs credits">
+                {!artist && (
+                  <NavLink
+                    className="credit-link"
+                    to={"/artists/" + featured.artistId}
+                  >
+                    {featured.artist}
+                  </NavLink>
+                )}
+                {!album && (
+                  <NavLink
+                    className="credit-link"
+                    to={"/albums/" + featured.albumId}
+                  >
+                    {featured.album}
+                  </NavLink>
+                )}
+              </div>
+            )}
+            {home && hotArtists.size > 0 && (
+              <section>
+                <h2>{t("Trending artists")}</h2>
+                <div className="tabs">
+                  {[...hotArtists.entries()].slice(0, 8).map(([id, name]) => (
+                    <NavLink
+                      key={id}
+                      className="credit-link"
+                      to={"/artists/" + id}
+                    >
+                      {name}
+                    </NavLink>
+                  ))}
                 </div>
               </section>
             )}
@@ -498,7 +752,11 @@ function Listen({ logout }: { logout: () => void }) {
               </h2>
               <button
                 aria-label={t("Refresh")}
-                onClick={() => void (query ? results : library).refetch()}
+                onClick={() =>
+                  void (
+                    queued && ids ? restored : filtered ? results : library
+                  ).refetch()
+                }
               >
                 <Disc3 />
               </button>
@@ -586,7 +844,20 @@ function Listen({ logout }: { logout: () => void }) {
               <section>
                 <img src={current?.cover} alt="" />
                 <Dialog.Title>{current?.name}</Dialog.Title>
-                <small>{current?.artist}</small>
+                {current && (
+                  <div className="bar credits">
+                    <Dialog.Close asChild>
+                      <NavLink to={"/artists/" + current.artistId}>
+                        {current.artist}
+                      </NavLink>
+                    </Dialog.Close>
+                    <Dialog.Close asChild>
+                      <NavLink to={"/albums/" + current.albumId}>
+                        {current.album}
+                      </NavLink>
+                    </Dialog.Close>
+                  </div>
+                )}
                 {controls}
                 <Progress audio={audio} />
                 {current && (

@@ -85,6 +85,12 @@ func (b *Bucket) Read(ctx context.Context, key string, size int64) ([]byte, erro
 	return data, nil
 }
 
+// Delete is idempotent so an interrupted cleanup can be retried.
+func (b *Bucket) Delete(ctx context.Context, key string) error {
+	_, err := b.client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: &b.name, Key: &key})
+	return err
+}
+
 // Put writes a verified asset to a new immutable key.
 func (b *Bucket) Put(ctx context.Context, key, mime string, data []byte) error {
 	_, e := b.client.PutObject(ctx, &s3.PutObjectInput{Bucket: &b.name, Key: &key, ContentType: &mime, Body: bytes.NewReader(data)})

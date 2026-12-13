@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { NavLink } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Heart, Send, Trash2 } from "lucide-react";
 import { api, unwrap, type Song } from "@jm/api-client";
@@ -37,6 +38,75 @@ function useWrite() {
   };
 }
 
+const lists = {
+  showFollowers: "Followers",
+  showFollowing: "Following",
+  showPlaylists: "Shared playlists",
+} as const;
+function ProfileLinks({
+  person,
+  own = false,
+}: {
+  person: Person;
+  own?: boolean;
+}) {
+  const { t } = useTranslation();
+  const [section, setSection] = useState<
+    "followers" | "following" | "playlists"
+  >();
+  const query = useQuery({
+    queryKey: ["community", "links", person.id, section],
+    enabled: !!section,
+    gcTime: 0,
+    refetchInterval: 15000,
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET("/me/profiles/{id}/{section}", {
+          params: { path: { id: person.id, section: section! } },
+          signal,
+        }),
+      ),
+  });
+  return (
+    <div>
+      {(["followers", "following", "playlists"] as const).map((k, i) => {
+        const key = (
+          ["showFollowers", "showFollowing", "showPlaylists"] as const
+        )[i];
+        if (!own && !person[key]) return null;
+        return (
+          <div key={key}>
+            <button
+              type="button"
+              aria-expanded={section === k}
+              onClick={() => setSection(section === k ? undefined : k)}
+            >
+              {t(lists[key])}
+            </button>
+            {section === k &&
+              (query.error ? (
+                <p role="alert">{t("Load failed")}</p>
+              ) : query.isFetching ? (
+                "…"
+              ) : query.data?.length ? (
+                query.data.map((x) =>
+                  k === "playlists" ? (
+                    <NavLink key={x.id} to={"/library?playlist=" + x.id}>
+                      {x.name}
+                    </NavLink>
+                  ) : (
+                    <p key={x.id}>{x.name}</p>
+                  ),
+                )
+              ) : (
+                <p>{t("No records")}</p>
+              ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 function Conversation({ peer, me }: { peer: Person; me: Person }) {
   const { t } = useTranslation();
   const { busy, run, error } = useWrite();
@@ -439,6 +509,9 @@ export function Community({
                       bio: String(f.get("bio")),
                       public: visible,
                       inbox: visible && f.has("inbox"),
+                      showFollowers: visible && f.has("showFollowers"),
+                      showFollowing: visible && f.has("showFollowing"),
+                      showPlaylists: visible && f.has("showPlaylists"),
                     },
                   }),
                 ),
@@ -475,10 +548,22 @@ export function Community({
               />
               {t("Allow direct messages")}
             </label>
+            {(Object.keys(lists) as (keyof typeof lists)[]).map((k) => (
+              <label key={k}>
+                <input
+                  type="checkbox"
+                  name={k}
+                  disabled={!visible}
+                  defaultChecked={me[k]}
+                />
+                {t("Public")} · {t(lists[k])}
+              </label>
+            ))}
             <button className="primary" disabled={busy}>
               {t("Save")}
             </button>
           </form>
+          <ProfileLinks person={me} own />
           <form
             className="card"
             onSubmit={async (e) => {
@@ -545,6 +630,7 @@ export function Community({
                     {p.online && ` · ${t("Online")}`}
                   </button>
                   <p>{p.bio}</p>
+                  {p.public && <ProfileLinks person={p} />}
                   {p.follower && <small>{t("Follows you")}</small>}
                   {me.public && p.public && (
                     <button

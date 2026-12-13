@@ -61,6 +61,27 @@ paths:
       responses:
         '200': {description: Studio operations page, content: {application/json: {schema: {$ref: '#/components/schemas/OperationPage'}}}}
         default: {$ref: '#/components/responses/Error'}
+  /admin/placements/{id}:
+    put:
+      operationId: Schedule
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Placement'}}}
+      responses: *empty
+  /admin/collections:
+    get:
+      operationId: Collections
+      responses:
+        '200': {description: Owned collections, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Playlist'}}}}}
+  /admin/collections/{id}:
+    parameters: &id [{name: id, in: path, required: true, schema: {type: string}}]
+    put:
+      operationId: Curate
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PlaylistInput'}}}
+      responses: *empty
   /admin/actions:
     post:
       operationId: AdminAction
@@ -82,6 +103,8 @@ paths:
       responses: &created
         '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Option'}}}}
         default: {$ref: '#/components/responses/Error'}
+  /me/placements:
+    get: {operationId: Placements, responses: *options}
   /admin/albums:
     get:
       operationId: Albums
@@ -103,7 +126,7 @@ paths:
         '201': {description: Signed PUT, content: {application/json: {schema: {$ref: '#/components/schemas/Ticket'}}}}
         default: {$ref: '#/components/responses/Error'}
   /uploads/{id}/complete:
-    parameters: &id [{name: id, in: path, required: true, schema: {type: string}}]
+    parameters: *id
     post: {operationId: Complete, responses: *empty}
   /uploads/{id}:
     parameters: *id
@@ -128,6 +151,9 @@ paths:
       operationId: Search
       parameters:
         - {name: q, in: query, schema: {type: string, maxLength: 120}}
+        - {name: field, in: query, schema: {type: string, enum: [all, track, artist, album, video]}}
+        - {name: artist, in: query, schema: {type: string}}
+        - {name: album, in: query, schema: {type: string}}
         - {name: ids, in: query, description: Comma-separated queue IDs, schema: {type: string, maxLength: 3299}}
       responses: *songs
   /songs/{id}/download-grants:
@@ -153,6 +179,13 @@ paths:
       responses:
         '200': {description: My settings and visible contacts, content: {application/json: {schema: {$ref: '#/components/schemas/Community'}}}}
         default: {$ref: '#/components/responses/Error'}
+  /me/profiles/{id}/{section}:
+    get:
+      operationId: ProfileLinks
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: section, in: path, required: true, schema: {type: string, enum: [followers, following, playlists]}}
+      responses: *options
   /me/profile:
     put:
       operationId: SaveProfile
@@ -255,6 +288,14 @@ paths:
       - {name: id, in: path, required: true, schema: {type: string}}
     put: {operationId: Favorite, responses: *empty}
     delete: {operationId: Unfavorite, responses: *empty}
+  /me/starts/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+    put:
+      operationId: StartMedia
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MediaStart'}}}
+      responses: *empty
   /me/listens/{id}:
     parameters: *id
     put:
@@ -304,11 +345,15 @@ components:
       type: object
       required: [id, title, detail, status]
       properties: {id: {type: string}, title: {type: string}, detail: {type: string}, status: {type: string}}
+    Placement:
+      type: object
+      required: [label, start, end, priority]
+      properties: {label: {type: string}, start: {type: integer, format: int64}, end: {type: integer, format: int64}, priority: {type: integer}}
     OperationInput:
       type: object
       required: [action, ids, text]
       properties:
-        action: {type: string, enum: [disable, enable, revoke, reply, hide, restore, retry, unpublish, publish, rename]}
+        action: {type: string, enum: [disable, enable, revoke, reply, hide, restore, retry, unpublish, publish, rename, removePlacement, blockTerm, removeTerm, renameAlbum, renameArtist, addGenre, addRegion, addTag, removeCategory, moveTrack, retire, recover, hideVideo, showVideo, renameListener]}
         ids: {type: array, items: {type: string}, minItems: 1, maxItems: 50}
         text: {type: string, maxLength: 1000}
     Name:
@@ -341,8 +386,8 @@ components:
       properties: {name: {type: string}, albumId: {type: string}, audio: {type: string}, cover: {type: string}, lyrics: {type: string}, video: {type: string}, downloadable: {type: boolean}}
     Song:
       type: object
-      required: [id, name, artist, album, cover, status, durationMs, video, downloadable]
-      properties: {id: {type: string}, name: {type: string}, artist: {type: string}, album: {type: string}, cover: {type: string}, status: {type: string}, durationMs: {type: integer}, video: {type: boolean}, downloadable: {type: boolean}}
+      required: [id, name, artist, album, artistId, albumId, cover, status, durationMs, video, downloadable, liked, artistFollowed]
+      properties: {id: {type: string}, name: {type: string}, artist: {type: string}, album: {type: string}, artistId: {type: string}, albumId: {type: string}, liked: {type: boolean}, artistFollowed: {type: boolean}, cover: {type: string}, status: {type: string}, durationMs: {type: integer}, video: {type: boolean}, downloadable: {type: boolean}}
     Grant:
       type: object
       required: [url, lyrics, expiresIn]
@@ -353,15 +398,18 @@ components:
       properties: {text: {type: string, maxLength: 1000}}
     ProfileInput:
       type: object
-      required: [alias, bio, public, inbox]
+      required: [alias, bio, public, inbox, showFollowers, showFollowing, showPlaylists]
       properties: &profileFields
         alias: {type: string, maxLength: 60}
         bio: {type: string, maxLength: 240}
         public: {type: boolean}
         inbox: {type: boolean}
+        showFollowers: {type: boolean}
+        showFollowing: {type: boolean}
+        showPlaylists: {type: boolean}
     Profile:
       type: object
-      required: [id, alias, bio, public, inbox, following, follower, unread, avatar, online]
+      required: [id, alias, bio, public, inbox, following, follower, unread, avatar, online, showFollowers, showFollowing, showPlaylists]
       properties:
         <<: *profileFields
         id: {type: string}
@@ -405,26 +453,35 @@ components:
       type: object
       required: [name, ids, version, public]
       properties: &playlistFields
+        category: {type: string}
         name: {type: string, maxLength: 120}
         ids: &ids {type: array, items: {type: string}, maxItems: 100}
         version: {type: integer, minimum: 0}
         public: {type: boolean}
     Playlist:
       type: object
-      required: [id, name, ids, version, public, mine]
+      required: [id, name, ids, version, public, mine, liked]
       properties:
         <<: *playlistFields
         id: {type: string}
         mine: {type: boolean}
+        liked: {type: boolean}
+        label: {type: string}
+    MediaStart:
+      type: object
+      required: [kind, target]
+      properties: {kind: {type: string, enum: [playlist, video]}, target: {type: string}}
     ListenInput:
       type: object
       required: [song, elapsedMs]
       properties: {song: {type: string}, elapsedMs: {type: integer}}
     Library:
       type: object
-      required: [playlists, favorites, saved, recent, top, hot, rising, releases, todayMs, asOf]
+      required: [playlists, favorites, saved, artists, topArtists, recent, top, hot, rising, releases, todayMs, asOf]
       properties:
         playlists: {type: array, items: {$ref: '#/components/schemas/Playlist'}}
+        topArtists: {type: array, items: {$ref: '#/components/schemas/Option'}}
+        artists: {type: array, items: {$ref: '#/components/schemas/Option'}}
         favorites: *ids
         saved: *ids
         recent: *ids

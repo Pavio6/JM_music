@@ -198,7 +198,13 @@ function Studio({
                     </small>
                   </div>
                   <small className={song.status}>
-                    {t(song.status === "draft" ? "Draft" : "Published")}
+                    {t(
+                      song.status === "retired"
+                        ? "retired"
+                        : song.status === "draft"
+                          ? "Draft"
+                          : "Published",
+                    )}
                   </small>
                   <button
                     disabled={busy}

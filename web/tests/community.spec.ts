@@ -26,6 +26,18 @@ test("two listeners reconnect, recall and clear only their side", async ({
   browser,
 }) => {
   const other = await browser.newPage();
+  let interrupt: () => Promise<void>;
+  let offline = false;
+  await other.routeWebSocket("**/me/events", async (ws) => {
+    if (offline) {
+      await ws.close();
+      return;
+    }
+    const server = ws.connectToServer();
+    interrupt = async () => {
+      await Promise.all([ws.close(), server.close()]);
+    };
+  });
   const a = "North" + Date.now();
   const b = "South" + Date.now();
   await page.goto("http://127.0.0.1:5173/");
@@ -51,7 +63,11 @@ test("two listeners reconnect, recall and clear only their side", async ({
           .evaluate((img) => (img as HTMLImageElement).naturalWidth),
       )
       .toBe(256);
+    await page.setViewportSize({ width: 360, height: 820 });
     await configure(page, a, true);
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+      .toBeLessThanOrEqual(360);
     await configure(other, b, true);
     for (const [site, alias] of [
       [page, b],
@@ -88,8 +104,14 @@ test("two listeners reconnect, recall and clear only their side", async ({
       )
       .toBe(404);
     await send(a + " live");
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+      .toBeLessThanOrEqual(360);
     await expect(other.getByText(a + " live", { exact: true })).toBeVisible();
-    await other.goto("about:blank");
+    // Break the socket without resetting the page or its last acknowledged revision.
+    offline = true;
+    await interrupt!();
+    await expect(other.getByRole("status")).toHaveText("Reconnecting");
     await page
       .getByText(a + " live", { exact: true })
       .locator("..")
@@ -97,9 +119,15 @@ test("two listeners reconnect, recall and clear only their side", async ({
       .click();
     await expect(page.getByText(a + " live", { exact: true })).toHaveCount(0);
     await send(a + " offline");
-    await other.goto("http://127.0.0.1:5173/community");
-    await other.getByRole("button", { name: /^Messages/ }).click();
-    await other.getByRole("button", { name: new RegExp(a) }).click();
+    const catchUp = other.waitForResponse(
+      (r) =>
+        r.url().includes("/me/changes?after=") &&
+        Number(new URL(r.url()).searchParams.get("after")) > 0 &&
+        r.ok(),
+    );
+    offline = false;
+    await expect(other.getByRole("status")).toHaveText("Connected");
+    await catchUp;
     await expect(
       other.getByText(a + " offline", { exact: true }),
     ).toBeVisible();
@@ -113,6 +141,7 @@ test("two listeners reconnect, recall and clear only their side", async ({
     await expect(other.getByText("No messages")).toBeVisible();
     await expect(page.getByText(a + " offline", { exact: true })).toBeVisible();
   } finally {
+    offline = false;
     for (const site of [page, other]) {
       await site.goto("http://127.0.0.1:5173/community");
       await configure(site, "", false);

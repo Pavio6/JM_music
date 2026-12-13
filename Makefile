@@ -29,9 +29,9 @@ test:
 check: test build
 smoke: sample
 	@set -a; source .env; set +a; python3 deploy/check.py
-	@set -a; source .env; set +a; cd server && JM_LOCAL_TEST=1 go test -count=1 ./internal/modules/identity
+	@set -a; source .env; set +a; cd server && JM_LOCAL_TEST=1 go test -count=1 ./internal/modules/identity ./internal/modules/library ./internal/modules/community
 e2e: sample
-	@source .env; export ADMIN_PASSWORD LISTENER_PASSWORD SECOND_PASSWORD; cd web && pnpm e2e
+	@source .env; export ADMIN_PASSWORD AUDITOR_PASSWORD LISTENER_PASSWORD SECOND_PASSWORD; cd web && pnpm e2e
 tools:
 	GOBIN='$(BIN)' go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.5.1
 	GOBIN='$(BIN)' go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.30.0

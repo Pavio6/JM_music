@@ -100,40 +100,66 @@ func (q *Queries) Artists(ctx context.Context) ([]Artist, error) {
 }
 
 const songs = `-- name: Songs :many
-SELECT s.id,s.name,s.status,a.name AS artist,b.name AS album,c.object_key AS cover, t.duration_ms,s.video_id,s.downloadable
+SELECT s.id,s.name,s.status,a.id AS artist_id,b.id AS album_id,a.name AS artist,b.name AS album,c.object_key AS cover, t.duration_ms,s.video_id,s.video_visible,s.downloadable,
+ sf.target_id AS liked_song,af.target_id AS followed_artist
 FROM songs s JOIN albums b ON b.id=s.album_id JOIN artists a ON a.id=b.artist_id
 JOIN assets c ON c.id=s.cover_id JOIN assets t ON t.id=s.audio_id
+LEFT JOIN favorites sf ON sf.user_id=? AND sf.kind='song' AND sf.target_id=s.id
+LEFT JOIN favorites af ON af.user_id=? AND af.kind='artist' AND af.target_id=a.id
 WHERE (s.status='published' OR s.owner_id=?)
-  AND (LOCATE(?,concat_ws(' ',s.name,a.name,b.name)) > 0 OR ?=1)
+  AND (?=1 OR a.id=?)
+  AND (?=1 OR b.id=?)
+  AND (?=1 OR (s.video_id IS NOT NULL AND s.video_visible))
+  AND (LOCATE(?,CASE ? WHEN 'track' THEN s.name WHEN 'artist' THEN a.name WHEN 'album' THEN b.name ELSE concat_ws(' ',s.name,a.name,b.name) END) > 0 OR ?=1)
   AND (?=1 OR s.id IN (/*SLICE:song_ids*/?))
 ORDER BY s.created_at DESC,s.id LIMIT 100
 `
 
 type SongsParams struct {
+	Viewer      string
 	StudioOwner string
+	AnyArtist   interface{}
+	ArtistID    string
+	AnyAlbum    interface{}
+	AlbumID     string
+	AnyMedia    interface{}
 	Term        string
+	Category    interface{}
 	EmptySearch interface{}
 	FullCatalog interface{}
 	SongIds     []string
 }
 
 type SongsRow struct {
-	ID           string
-	Name         string
-	Status       string
-	Artist       string
-	Album        string
-	Cover        string
-	DurationMs   int32
-	VideoID      sql.NullString
-	Downloadable bool
+	ID             string
+	Name           string
+	Status         string
+	ArtistID       string
+	AlbumID        string
+	Artist         string
+	Album          string
+	Cover          string
+	DurationMs     int32
+	VideoID        sql.NullString
+	VideoVisible   bool
+	Downloadable   bool
+	LikedSong      sql.NullString
+	FollowedArtist sql.NullString
 }
 
 func (q *Queries) Songs(ctx context.Context, arg SongsParams) ([]SongsRow, error) {
 	query := songs
 	var queryParams []interface{}
+	queryParams = append(queryParams, arg.Viewer)
+	queryParams = append(queryParams, arg.Viewer)
 	queryParams = append(queryParams, arg.StudioOwner)
+	queryParams = append(queryParams, arg.AnyArtist)
+	queryParams = append(queryParams, arg.ArtistID)
+	queryParams = append(queryParams, arg.AnyAlbum)
+	queryParams = append(queryParams, arg.AlbumID)
+	queryParams = append(queryParams, arg.AnyMedia)
 	queryParams = append(queryParams, arg.Term)
+	queryParams = append(queryParams, arg.Category)
 	queryParams = append(queryParams, arg.EmptySearch)
 	queryParams = append(queryParams, arg.FullCatalog)
 	if len(arg.SongIds) > 0 {
@@ -156,12 +182,17 @@ func (q *Queries) Songs(ctx context.Context, arg SongsParams) ([]SongsRow, error
 			&i.ID,
 			&i.Name,
 			&i.Status,
+			&i.ArtistID,
+			&i.AlbumID,
 			&i.Artist,
 			&i.Album,
 			&i.Cover,
 			&i.DurationMs,
 			&i.VideoID,
+			&i.VideoVisible,
 			&i.Downloadable,
+			&i.LikedSong,
+			&i.FollowedArtist,
 		); err != nil {
 			return nil, err
 		}
