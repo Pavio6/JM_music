@@ -72,6 +72,35 @@ async function openQueue(page: Page, names: string[], failure?: number) {
   await page.waitForFunction(() => window.sample.currentTime > 0);
   return writes;
 }
+for (const removed of [0, 1]) {
+  test(`removing duplicate at position ${removed} while paused`, async ({
+    page,
+  }) => {
+    let grants = 0;
+    page.on("request", (r) => {
+      if (r.url().endsWith("/playback-grants")) grants++;
+    });
+    await openQueue(page, ["a", "a"]);
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    await page.evaluate(() => {
+      window.sample.currentTime = 15;
+    });
+    await page
+      .getByRole("button", { name: "Remove", exact: true })
+      .nth(removed)
+      .click();
+    await expect(page.locator(".track")).toHaveCount(1);
+    expect(await page.evaluate(() => window.sample.paused)).toBe(true);
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await page.waitForFunction(
+      () => !window.sample.paused && window.sample.currentTime > 0,
+    );
+    const time = await page.evaluate(() => window.sample.currentTime);
+    if (removed === 0) expect(time).toBeLessThan(3);
+    else expect(time).toBeGreaterThanOrEqual(15);
+    expect(grants).toBe(removed === 0 ? 2 : 1);
+  });
+}
 declare global {
   interface Window {
     sample: HTMLAudioElement;

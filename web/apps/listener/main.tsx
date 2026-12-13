@@ -259,7 +259,7 @@ function Listen({ logout }: { logout: () => void }) {
   async function save(
     body: Queue,
     positions: number[],
-    start = true,
+    action: "play" | "keep" | "reset" = "play",
     playlist?: string,
   ) {
     if (pending) return;
@@ -274,7 +274,10 @@ function Listen({ logout }: { logout: () => void }) {
       setHistory(positions);
       if (
         !next.ids.length ||
-        (!start && source.current && source.current !== next.ids[next.current])
+        action === "reset" ||
+        (action === "keep" &&
+          source.current &&
+          source.current !== next.ids[next.current])
       ) {
         version.current++;
         audio.pause();
@@ -282,7 +285,8 @@ function Listen({ logout }: { logout: () => void }) {
         audio.load();
         source.current = "";
         setLyrics("");
-      } else if (start) void play(next.ids[next.current], 0, false, playlist);
+      } else if (action === "play")
+        void play(next.ids[next.current], 0, false, playlist);
     } catch (e) {
       const conflict = e instanceof Error && e.message === "conflict";
       if (conflict) setQueueConflict(true);
@@ -306,7 +310,7 @@ function Listen({ logout }: { logout: () => void }) {
     void save(
       { ...queue, ids: items.map((s) => s.id), current: index },
       positions,
-      true,
+      "play",
       playlist,
     );
   }
@@ -315,7 +319,7 @@ function Listen({ logout }: { logout: () => void }) {
     const ids = [...queue.ids];
     if (!queued) {
       ids.splice(queue.current + 1, 0, song.id);
-      void save({ ...queue, ids }, [], false);
+      void save({ ...queue, ids }, [], "keep");
       return;
     }
     ids.splice(index, 1);
@@ -326,7 +330,8 @@ function Listen({ logout }: { logout: () => void }) {
     void save(
       { ...queue, ids, current: next },
       [],
-      playing && index === queue.current,
+      // Removing the current position ends its session even if the next ID is identical.
+      index !== queue.current ? "keep" : playing ? "play" : "reset",
     );
   }
   function step(action: Step) {
@@ -395,7 +400,7 @@ function Listen({ logout }: { logout: () => void }) {
         title={`${t(mode.label)} → ${t(modes[mode.next].label)}`}
         disabled={!queue || pending || incomplete}
         onClick={() =>
-          queue && void save({ ...queue, mode: mode.next }, [], false)
+          queue && void save({ ...queue, mode: mode.next }, [], "keep")
         }
       >
         <ModeIcon />
