@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, NavLink, useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -12,6 +12,9 @@ import {
   ListMusic,
   Pause,
   Play,
+  Repeat,
+  Repeat1,
+  Shuffle,
   Search,
   SkipBack,
   SkipForward,
@@ -20,10 +23,19 @@ import {
 } from "lucide-react";
 import { api, unwrap, grant, type Queue, type Song } from "@jm/api-client";
 import { Access, Brand, time, Tools } from "@jm/ui";
+import { Lyrics } from "./Lyrics";
+import { advance, type Step } from "./playback";
 import "./listener.css";
 
+const modes = {
+  sequence: { icon: Repeat, label: "Repeat all", next: "single" },
+  single: { icon: Repeat1, label: "Repeat one", next: "shuffle" },
+  shuffle: { icon: Shuffle, label: "Shuffle", next: "sequence" },
+} as const;
+
 function Progress({ audio }: { audio: HTMLAudioElement }) {
-  const [position, setPosition] = useState(0);
+  const { t } = useTranslation();
+  const [position, setPosition] = useState(() => audio.currentTime);
   useEffect(() => {
     const tick = () => setPosition(audio.currentTime);
     audio.addEventListener("timeupdate", tick);
@@ -33,7 +45,7 @@ function Progress({ audio }: { audio: HTMLAudioElement }) {
     <div className="progress">
       <small>{time(position)}</small>
       <input
-        aria-label="Seek"
+        aria-label={t("Seek")}
         type="range"
         min={0}
         max={audio.duration || 1}
@@ -58,7 +70,9 @@ function Listen({ logout }: { logout: () => void }) {
   const [audio] = useState(() => new Audio());
   const [playing, setPlaying] = useState(false);
   const [message, setMessage] = useState("");
-  const [lyrics, setLyrics] = useState("");
+  const [lyrics, setLyrics] = useState<string | null | undefined>("");
+  const [history, setHistory] = useState<number[]>([]);
+  const [ended, setEnded] = useState(false);
   const [saved, setSaved] = useState<Queue>();
   const [pending, setPending] = useState(false);
   const version = useRef(0);
@@ -134,7 +148,8 @@ function Listen({ logout }: { logout: () => void }) {
     const request = ++version.current;
     setMessage("");
     audio.pause();
-    setLyrics("");
+    setEnded(false);
+    setLyrics(undefined);
     try {
       const res = await grant(id);
       // A previous selection can finish signing after the user has skipped ahead.
@@ -151,31 +166,34 @@ function Listen({ logout }: { logout: () => void }) {
       audio.src = res.url;
       if (resumeAt > 0) audio.currentTime = resumeAt;
       if (res.lyrics)
-        void fetch(res.lyrics)
-          .then((r) => (r.ok ? r.text() : ""))
+        void fetch(res.lyrics, { signal: lifetime.signal })
+          .then((r) => (r.ok ? r.text() : null))
           .then((text) => {
             if (version.current === request) setLyrics(text);
           })
-          .catch(() => {});
+          .catch(() => {
+            if (version.current === request) setLyrics(null);
+          });
+      else setLyrics("");
       await audio.play();
     } catch {
-      if (request === version.current)
+      if (request === version.current) {
+        setLyrics((value) => value ?? null);
         setMessage("Playback failed. Try again.");
+      }
     }
   }
-  async function select(items: Song[], index: number) {
-    if (!queue || pending || !items[index]) return;
+  async function save(body: Queue, positions: number[], start = true) {
+    if (pending) return;
     setPending(true);
     setMessage("");
     try {
-      const next = await unwrap(
-        api.PUT("/me/queue", {
-          body: { ...queue, ids: items.map((s) => s.id), current: index },
-        }),
-      );
+      const next = await unwrap(api.PUT("/me/queue", { body }));
       if (lifetime.signal.aborted) return;
+      // Commit shuffle history only after the versioned queue write succeeds.
       setSaved(next);
-      void play(items[index].id);
+      setHistory(positions);
+      if (start) void play(next.ids[next.current]);
     } catch (e) {
       setMessage(
         e instanceof Error && e.message === "conflict"
@@ -186,19 +204,38 @@ function Listen({ logout }: { logout: () => void }) {
       setPending(false);
     }
   }
-  function step(direction: number) {
-    if (!queue || incomplete || !entries.length) return;
-    void select(
-      entries,
-      (queue.current + direction + entries.length) % entries.length,
+  function select(items: Song[], index: number) {
+    if (!queue || !items[index]) return;
+    const positions =
+      queued && queue.mode === "shuffle"
+        ? queue.current === index
+          ? history
+          : [...history.slice(-99), queue.current]
+        : [];
+    void save(
+      { ...queue, ids: items.map((s) => s.id), current: index },
+      positions,
     );
   }
+  function step(action: Step) {
+    if (!queue || incomplete) return;
+    const next = advance(queue, history, action);
+    if (next) void save({ ...queue, current: next.current }, next.history);
+  }
   useEffect(() => {
-    audio.onended = () => step(1);
+    audio.onended = () => setEnded(true);
     return () => {
       audio.onended = null;
     };
+  }, [audio]);
+  const finish = useEffectEvent(() => {
+    setEnded(false);
+    if (!message) step("ended");
   });
+  useEffect(() => {
+    // The song can finish while a mode change is in flight. Use the committed mode.
+    if (ended && !pending) finish();
+  }, [ended, pending]);
   function toggle() {
     if (!current) return;
     if (!audio.paused) audio.pause();
@@ -208,12 +245,19 @@ function Listen({ logout }: { logout: () => void }) {
     else
       void audio.play().catch(() => setMessage("Playback failed. Try again."));
   }
+  const mode = modes[queue?.mode ?? "sequence"];
+  const ModeIcon = mode.icon;
   const controls = (
     <div className="controls">
       <button
-        disabled={!current || pending || incomplete}
+        disabled={
+          !current ||
+          pending ||
+          incomplete ||
+          (queue?.mode === "shuffle" && entries.length > 1 && !history.length)
+        }
         aria-label={t("Previous")}
-        onClick={() => step(-1)}
+        onClick={() => step("previous")}
       >
         <SkipBack />
       </button>
@@ -228,9 +272,20 @@ function Listen({ logout }: { logout: () => void }) {
       <button
         disabled={!current || pending || incomplete}
         aria-label={t("Next")}
-        onClick={() => step(1)}
+        onClick={() => step("next")}
       >
         <SkipForward />
+      </button>
+      <button
+        className="mode"
+        aria-label={`${t("Playback mode")}: ${t(mode.label)}`}
+        title={`${t(mode.label)} → ${t(modes[mode.next].label)}`}
+        disabled={!queue || pending || incomplete}
+        onClick={() =>
+          queue && void save({ ...queue, mode: mode.next }, [], false)
+        }
+      >
+        <ModeIcon />
       </button>
     </div>
   );
@@ -450,10 +505,9 @@ function Listen({ logout }: { logout: () => void }) {
                 <small>{current?.artist}</small>
                 {controls}
                 <Progress audio={audio} />
+                {message && <p role="alert">{t(message)}</p>}
               </section>
-              <pre>
-                {lyrics.replace(/\[\d+:\d+(?:\.\d+)?\]/g, "") || t("No lyrics")}
-              </pre>
+              <Lyrics audio={audio} text={lyrics} />
             </Dialog.Content>
           </Dialog.Portal>
         </Dialog.Root>
@@ -465,7 +519,7 @@ function Listen({ logout }: { logout: () => void }) {
           <Volume2 />
           <input
             type="range"
-            aria-label="Volume"
+            aria-label={t("Volume")}
             min={0}
             max={1}
             step={0.01}

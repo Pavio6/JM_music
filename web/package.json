@@ -8,7 +8,7 @@
     "generate": "openapi-typescript ../contracts/openapi.yaml -o packages/api-client/schema.ts",
     "typecheck": "tsc --noEmit",
     "build": "pnpm typecheck && pnpm -r build",
-    "test": "vitest run packages",
+    "test": "vitest run apps packages",
     "lint": "eslint apps packages && prettier --check apps packages --ignore-path .prettierignore",
     "e2e": "playwright test"
   },

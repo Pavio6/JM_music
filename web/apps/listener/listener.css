@@ -271,6 +271,9 @@ footer {
   gap: 10px;
   justify-content: center;
 }
+.controls .mode {
+  color: var(--accent);
+}
 .controls .primary {
   width: 44px;
   padding: 0;
@@ -339,7 +342,28 @@ footer {
 .expanded .controls {
   margin-top: 22px;
 }
-.expanded pre {
+.lyrics {
+  position: relative;
+  max-height: 68dvh;
+  overflow: auto;
+  scrollbar-width: thin;
+  color: var(--sub);
+  font-size: clamp(18px, 1.8vw, 28px);
+  font-weight: 640;
+  overflow-wrap: anywhere;
+}
+.lyrics button {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+  font: inherit;
+}
+.lyrics [aria-current] {
+  color: var(--accent);
+  background: var(--line);
+}
+.lyrics pre {
   font-family: inherit;
   font-size: clamp(21px, 2vw, 32px);
   font-weight: 640;
@@ -472,8 +496,18 @@ footer {
     grid-template-columns: 1fr;
     padding: 10vh 7vw;
   }
-  .expanded pre {
+  .expanded img {
+    max-height: 30dvh;
+    margin-bottom: 12px;
+  }
+  .expanded .controls {
+    margin-top: 8px;
+  }
+  .lyrics {
+    max-height: 30dvh;
+  }
+  .lyrics :is(pre, button) {
     text-align: center;
-    font-size: 20px;
+    font-size: 18px;
   }
 }
