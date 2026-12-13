@@ -409,6 +409,17 @@ footer {
 .expanded .controls {
   margin-top: 22px;
 }
+.media-actions video {
+  max-height: 35dvh;
+  width: 100%;
+  background: black;
+}
+.expanded section:has(video) img {
+  display: none;
+}
+.media-actions button {
+  color: var(--accent);
+}
 .lyrics {
   position: relative;
   max-height: 68dvh;

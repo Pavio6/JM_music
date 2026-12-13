@@ -218,6 +218,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/songs/{id}/download-grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Download"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/songs/{id}/video-grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Video"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/songs/{id}/playback-grants": {
         parameters: {
             query?: never;
@@ -524,7 +560,7 @@ export interface components {
         };
         UploadRequest: {
             /** @enum {string} */
-            kind: "audio" | "cover" | "lyrics";
+            kind: "audio" | "cover" | "lyrics" | "video";
             /** Format: int64 */
             size: number;
         };
@@ -541,6 +577,8 @@ export interface components {
             audio: string;
             cover: string;
             lyrics?: string;
+            video?: string;
+            downloadable?: boolean;
         };
         Song: {
             id: string;
@@ -550,6 +588,8 @@ export interface components {
             cover: string;
             status: string;
             durationMs: number;
+            video: boolean;
+            downloadable: boolean;
         };
         Grant: {
             url: string;
@@ -1060,6 +1100,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Song"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    Download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Short-lived scoped media URL */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Grant"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    Video: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Short-lived scoped media URL */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Grant"];
                 };
             };
             default: components["responses"]["Error"];

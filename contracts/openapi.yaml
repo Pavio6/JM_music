@@ -96,6 +96,16 @@ paths:
         - {name: q, in: query, schema: {type: string, maxLength: 120}}
         - {name: ids, in: query, description: Comma-separated queue IDs, schema: {type: string, maxLength: 3299}}
       responses: *songs
+  /songs/{id}/download-grants:
+    parameters: *id
+    post:
+      operationId: Download
+      responses: &assetGrant
+        '200': {description: Short-lived scoped media URL, content: {application/json: {schema: {$ref: '#/components/schemas/Grant'}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /songs/{id}/video-grants:
+    parameters: *id
+    post: {operationId: Video, responses: *assetGrant}
   /songs/{id}/playback-grants:
     parameters: *id
     post:
@@ -259,7 +269,7 @@ components:
     UploadRequest:
       type: object
       required: [kind, size]
-      properties: {kind: {type: string, enum: [audio, cover, lyrics]}, size: {type: integer, format: int64}}
+      properties: {kind: {type: string, enum: [audio, cover, lyrics, video]}, size: {type: integer, format: int64}}
     Ticket:
       type: object
       required: [id, url]
@@ -271,11 +281,11 @@ components:
     DraftInput:
       type: object
       required: [name, albumId, audio, cover]
-      properties: {name: {type: string}, albumId: {type: string}, audio: {type: string}, cover: {type: string}, lyrics: {type: string}}
+      properties: {name: {type: string}, albumId: {type: string}, audio: {type: string}, cover: {type: string}, lyrics: {type: string}, video: {type: string}, downloadable: {type: boolean}}
     Song:
       type: object
-      required: [id, name, artist, album, cover, status, durationMs]
-      properties: {id: {type: string}, name: {type: string}, artist: {type: string}, album: {type: string}, cover: {type: string}, status: {type: string}, durationMs: {type: integer}}
+      required: [id, name, artist, album, cover, status, durationMs, video, downloadable]
+      properties: {id: {type: string}, name: {type: string}, artist: {type: string}, album: {type: string}, cover: {type: string}, status: {type: string}, durationMs: {type: integer}, video: {type: boolean}, downloadable: {type: boolean}}
     Grant:
       type: object
       required: [url, lyrics, expiresIn]

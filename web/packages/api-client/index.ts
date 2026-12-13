@@ -33,7 +33,10 @@ export function grant(id: string) {
     api.POST("/songs/{id}/playback-grants", { params: { path: { id } } }),
   );
 }
-export async function upload(file: File, kind: "audio" | "cover" | "lyrics") {
+export async function upload(
+  file: File,
+  kind: "audio" | "cover" | "lyrics" | "video",
+) {
   const ticket = await unwrap(
     api.POST("/uploads", { body: { kind, size: file.size } }),
   );

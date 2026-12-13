@@ -82,6 +82,14 @@ article .primary {
   margin-bottom: 15px;
   flex-wrap: wrap;
 }
+.files input[type="checkbox"] {
+  width: auto;
+  margin-right: 8px;
+}
+.preview video {
+  max-height: 360px;
+  max-width: 100%;
+}
 .preview audio {
   max-width: 100%;
 }

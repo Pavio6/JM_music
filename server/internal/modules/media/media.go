@@ -27,7 +27,7 @@ type Service struct {
 
 // Begin limits each file by purpose. Only the staging prefix is browser-writable.
 func (s Service) Begin(ctx context.Context, owner, kind string, size int64) (string, string, error) {
-	limit := map[string]int64{"audio": 32 << 20, "cover": 5 << 20, "lyrics": 256 << 10}[kind]
+	limit := map[string]int64{"audio": 32 << 20, "cover": 5 << 20, "lyrics": 256 << 10, "video": 64 << 20}[kind]
 	if size <= 0 || size > limit {
 		return "", "", platform.ErrInvalid
 	}
@@ -112,6 +112,10 @@ func (s Service) Process(ctx context.Context) error {
 func validate(kind string, data []byte) ([]byte, string, int, error) {
 	invalid := platform.ErrInvalid
 	switch kind {
+	case "video":
+		if ms := videoDuration(data); ms > 0 {
+			return data, "video/mp4", ms, nil
+		}
 	case "lyrics":
 		if utf8.Valid(data) && !bytes.ContainsRune(data, 0) {
 			return data, "text/plain; charset=utf-8", 0, nil

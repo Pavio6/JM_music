@@ -30,6 +30,7 @@ import { Access, Brand, time, Tools } from "@jm/ui";
 import { Community } from "./Community";
 import { LibraryPanel, Like, useLibrary, useListening } from "./Library";
 import { Lyrics } from "./Lyrics";
+import { MediaActions } from "./MediaActions";
 import { advance, type Step } from "./playback";
 import "./listener.css";
 
@@ -588,6 +589,9 @@ function Listen({ logout }: { logout: () => void }) {
                 <small>{current?.artist}</small>
                 {controls}
                 <Progress audio={audio} />
+                {current && (
+                  <MediaActions key={current.id} song={current} audio={audio} />
+                )}
                 {message && <p role="alert">{t(message)}</p>}
               </section>
               <Lyrics audio={audio} text={lyrics} />

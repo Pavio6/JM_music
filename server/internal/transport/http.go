@@ -235,7 +235,11 @@ func (h handler) Draft(c *gin.Context) {
 	if req.Lyrics != nil {
 		lyrics = *req.Lyrics
 	}
-	id, e := h.library.Draft(c.Request.Context(), actor(c).ID, name, req.AlbumId, req.Audio, req.Cover, lyrics)
+	video := ""
+	if req.Video != nil {
+		video = *req.Video
+	}
+	id, e := h.library.Draft(c.Request.Context(), actor(c).ID, catalog.Draft{Name: name, Album: req.AlbumId, Audio: req.Audio, Cover: req.Cover, Lyrics: lyrics, Video: video, Downloadable: req.Downloadable != nil && *req.Downloadable})
 	respond(c, 201, Option{Id: id, Name: name}, e)
 }
 func (h handler) Publish(c *gin.Context, id string) {
@@ -245,7 +249,7 @@ func (h handler) songs(c *gin.Context, owner, q string, ids []string) {
 	rows, e := h.library.Songs(c.Request.Context(), owner, q, ids)
 	songs := make([]Song, len(rows))
 	for i, v := range rows {
-		songs[i] = Song{Id: v.ID, Name: v.Name, Artist: v.Artist, Album: v.Album, Cover: v.Cover, DurationMs: int(v.DurationMs), Status: v.Status}
+		songs[i] = Song{Id: v.ID, Name: v.Name, Artist: v.Artist, Album: v.Album, Cover: v.Cover, DurationMs: int(v.DurationMs), Status: v.Status, Video: v.VideoID.Valid, Downloadable: v.Downloadable}
 	}
 	respond(c, 200, songs, e)
 }
@@ -265,6 +269,18 @@ func (h handler) Search(c *gin.Context, p SearchParams) {
 	h.songs(c, "", q, ids)
 }
 func (h handler) Studio(c *gin.Context) { h.songs(c, actor(c).ID, "", nil) }
+func (h handler) Video(c *gin.Context, id string) {
+	url, e := h.library.Video(c.Request.Context(), actor(c).ID, id)
+	respond(c, 200, Grant{Url: url, ExpiresIn: 900}, e)
+}
+func (h handler) Download(c *gin.Context, id string) {
+	if h.role != "listener" {
+		fail(c, platform.ErrForbidden)
+		return
+	}
+	url, e := h.library.Download(c.Request.Context(), id)
+	respond(c, 200, Grant{Url: url, ExpiresIn: 60}, e)
+}
 func (h handler) Grant(c *gin.Context, id string) {
 	url, lyrics, e := h.library.Grant(c.Request.Context(), actor(c).ID, id)
 	respond(c, 200, Grant{Url: url, Lyrics: lyrics, ExpiresIn: 900}, e)

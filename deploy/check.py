@@ -97,6 +97,8 @@ draft = admin.call(
 )
 song = draft["id"]
 path = "/songs/" + song + "/playback-grants"
+for purpose in ["download", "video"]:
+    user.call("/songs/" + song + "/" + purpose + "-grants", {}, expect=404)
 user.call(path, {}, expect=404)
 fav = "/me/favorites/song/" + song
 user.call(fav, {}, "PUT", 404)
@@ -107,6 +109,7 @@ admin.call("/admin/songs/" + song + "/publish", {}, expect=204)
 assert user.call("/search?q=" + name[-8:])[0]["id"] == song
 assert [row["id"] for row in user.call("/search?ids=" + song)] == [song]
 admin.call("/admin/songs/" + song + "/publish", {}, expect=409)
+user.call("/songs/" + song + "/download-grants", {}, expect=404)
 grant = user.call(path, {})
 with urlopen(Request(grant["url"], headers={"Range": "bytes=0-3"})) as res:
     assert res.status == 206 and res.read() == b"RIFF"

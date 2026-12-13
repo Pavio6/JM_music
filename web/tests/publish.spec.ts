@@ -48,6 +48,10 @@ test("publish, search, play across navigation and restore a paused queue", async
     await page
       .locator(`input[name=${field}]`)
       .setInputFiles(`../.local/sample/orbit.${ext}`);
+  await page
+    .locator("input[name=video]")
+    .setInputFiles("../server/internal/modules/media/testdata/orbit.mp4");
+  await page.getByLabel("Allow audio downloads").check();
   await shot(page, "publish");
   await page.getByRole("button", { name: "Create draft" }).click();
   await expect(page.getByLabel("Track title")).toBeDisabled();
@@ -119,6 +123,30 @@ test("publish, search, play across navigation and restore a paused queue", async
   await dialog.getByRole("button", { name: "Orbit", exact: true }).click();
   await expect(active).toHaveText("Orbit");
   await expect.poll(position).toBe(0);
+  const download = listener.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Download" }).click();
+  expect((await download).suggestedFilename()).toBe("track.wav");
+  if (
+    await listener.evaluate(() =>
+      document
+        .createElement("video")
+        .canPlayType('video/mp4; codecs="avc1.42E01E, mp4a.40.2"'),
+    )
+  ) {
+    await dialog.getByRole("button", { name: "Play", exact: true }).click();
+    await dialog.getByRole("button", { name: "Music video" }).click();
+    await expect
+      .poll(() =>
+        dialog
+          .locator("video")
+          .evaluate((v) => (v as HTMLVideoElement).currentTime),
+      )
+      .toBeGreaterThan(0);
+    await expect(
+      dialog.getByRole("button", { name: "Play", exact: true }),
+    ).toBeVisible();
+    await dialog.getByRole("button", { name: "Close video" }).click();
+  }
   await shot(listener, "player");
   await listener.keyboard.press("Escape");
   const mode = listener.locator("footer .mode");

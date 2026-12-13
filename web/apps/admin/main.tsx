@@ -21,7 +21,11 @@ function Studio({
   const [album, setAlbum] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [preview, setPreview] = useState<{ name: string; src: string }>();
+  const [preview, setPreview] = useState<{
+    name: string;
+    src: string;
+    video?: boolean;
+  }>();
   const artists = useQuery({
     queryKey: ["artists"],
     queryFn: () => unwrap(api.GET("/admin/artists")),
@@ -157,12 +161,22 @@ function Studio({
             {preview && (
               <div className="preview">
                 <strong>{preview.name}</strong>
-                <audio
-                  controls
-                  autoPlay
-                  src={preview.src}
-                  onError={() => setError(t("Playback failed. Try again."))}
-                />
+                {preview.video ? (
+                  <video
+                    controls
+                    autoPlay
+                    playsInline
+                    src={preview.src}
+                    onError={() => setError(t("Playback failed. Try again."))}
+                  />
+                ) : (
+                  <audio
+                    controls
+                    autoPlay
+                    src={preview.src}
+                    onError={() => setError(t("Playback failed. Try again."))}
+                  />
+                )}
               </div>
             )}
             {songs.isLoading ? (
@@ -197,6 +211,27 @@ function Studio({
                   >
                     {t("Preview")}
                   </button>
+                  {song.video && (
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        void run(async () => {
+                          const g = await unwrap(
+                            api.POST("/songs/{id}/video-grants", {
+                              params: { path: { id: song.id } },
+                            }),
+                          );
+                          setPreview({
+                            name: song.name,
+                            src: g.url,
+                            video: true,
+                          });
+                        })
+                      }
+                    >
+                      MV
+                    </button>
+                  )}
                   {song.status === "draft" && (
                     <button
                       className="primary"
@@ -232,10 +267,12 @@ function Studio({
                 const f = new FormData(form);
                 void run(async () => {
                   const lrc = f.get("lyrics") as File;
-                  const [audio, cover, lyrics] = await Promise.all([
+                  const mv = f.get("video") as File;
+                  const [audio, cover, lyrics, video] = await Promise.all([
                     upload(f.get("audio") as File, "audio"),
                     upload(f.get("cover") as File, "cover"),
                     lrc.size ? upload(lrc, "lyrics") : undefined,
+                    mv.size ? upload(mv, "video") : undefined,
                   ]);
                   await unwrap(
                     api.POST("/admin/songs", {
@@ -245,6 +282,8 @@ function Studio({
                         cover,
                         audio,
                         lyrics,
+                        video,
+                        downloadable: f.has("downloadable"),
                       },
                     }),
                   );
@@ -287,6 +326,19 @@ function Studio({
                 />
               </label>
               {error && <p role="alert">{error}</p>}
+              <label>
+                {t("Music video")} · H.264 MP4 · 64 MiB
+                <input
+                  name="video"
+                  type="file"
+                  accept="video/mp4"
+                  disabled={busy}
+                />
+              </label>
+              <label>
+                <input name="downloadable" type="checkbox" disabled={busy} />
+                {t("Allow audio downloads")}
+              </label>
               <button className="primary" disabled={busy || !album}>
                 {t(busy ? "Verifying files…" : "Create draft")}
               </button>
