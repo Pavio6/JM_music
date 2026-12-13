@@ -139,6 +139,7 @@ export function Access({
   function clear() {
     setSession();
     setUser(null);
+    setError(false);
     cache.clear();
   }
   function accept(u: Session) {
@@ -147,20 +148,33 @@ export function Access({
   }
   useEffect(() => {
     window.addEventListener("session-expired", clear);
-    void unwrap(api.GET("/me")).then(accept, clear);
+    void unwrap(api.GET("/me")).then(accept, (e) => {
+      if (e instanceof Error && e.message === "unauthorized") clear();
+      else setError(true);
+    });
     return () => window.removeEventListener("session-expired", clear);
   }, []);
   if (user === undefined)
     return (
       <main className="login">
         <Brand studio={studio} />
+        {error && (
+          <p role="alert">
+            {t("Load failed")}{" "}
+            <button onClick={() => location.reload()}>{t("Reload")}</button>
+          </p>
+        )}
       </main>
     );
   if (user)
     return (
       <QueryClientProvider client={cache}>
         {children(() => {
-          void unwrap(api.DELETE("/me")).then(clear, () => setError(true));
+          void unwrap(api.DELETE("/me")).then(clear, (e) => {
+            // The expiry event already signed us out; do not show a login error.
+            if (!(e instanceof Error && e.message === "unauthorized"))
+              setError(true);
+          });
         })}
         {error && <p role="alert">{t("Load failed")}</p>}
       </QueryClientProvider>
