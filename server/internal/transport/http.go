@@ -155,7 +155,10 @@ func (h handler) Me(c *gin.Context) {
 func (h handler) Logout(c *gin.Context) {
 	token, _ := c.Cookie("jm_" + h.role)
 	e := h.auth.Logout(c.Request.Context(), h.role, token)
-	h.cookie(c, "", -1)
+	// Keep the cookie on storage failure so the caller can retry revocation.
+	if e == nil {
+		h.cookie(c, "", -1)
+	}
 	respond(c, 204, nil, e)
 }
 

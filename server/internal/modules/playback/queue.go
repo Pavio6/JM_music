@@ -6,6 +6,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"math"
+
 	"github.com/Pavio6/JM_music/server/internal/platform"
 )
 
@@ -35,7 +37,9 @@ func (s Service) Get(ctx context.Context, user string) (Queue, error) {
 }
 
 func (q Queue) valid() bool {
-	return q.IDs != nil && len(q.IDs) <= 100 && q.Current >= 0 && q.Current < max(1, len(q.IDs)) && q.Version >= 0 && (q.Mode == "sequence" || q.Mode == "single" || q.Mode == "shuffle")
+	// The incremented version must fit the signed INT column.
+	return q.IDs != nil && len(q.IDs) <= 100 && q.Current >= 0 && q.Current < max(1, len(q.IDs)) &&
+		q.Version >= 0 && q.Version < math.MaxInt32 && (q.Mode == "sequence" || q.Mode == "single" || q.Mode == "shuffle")
 }
 
 // Save rejects unavailable songs and stale writes, including concurrent first saves.
