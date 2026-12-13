@@ -3,6 +3,7 @@ package community
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"fmt"
 
 	"github.com/Pavio6/JM_music/server/internal/platform"
@@ -30,22 +31,41 @@ func (s Service) Messages(ctx context.Context, user, peer string, before int64) 
 	}
 	return items, rows.Err()
 }
+
+const permittedPair = ` FROM accounts a JOIN accounts b ON b.id=? WHERE a.id=? AND a.discoverable AND a.enabled AND b.role='listener' AND b.enabled AND b.discoverable AND b.inbox`
+
 func (s Service) Send(ctx context.Context, user, peer, id, text string, picture []byte) error {
 	if (!valid(text) && len(picture) == 0) || !key.MatchString(peer) || !key.MatchString(id) || peer == user {
 		return platform.ErrInvalid
+	}
+	digest, path := "", ""
+	if len(picture) > 0 {
+		digest = fmt.Sprintf("%x", sha256.Sum256(picture))
+		// A retry after a lost response needs neither a new object nor another inbox event.
+		var delivered bool
+		e := s.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM messages WHERE id=? AND sender=a.id AND recipient=b.id AND digest=? AND BINARY body=BINARY ? AND NOT recalled)`+permittedPair, id, digest, text, peer, user).Scan(&delivered)
+		if e == sql.ErrNoRows {
+			return platform.ErrForbidden
+		}
+		if e != nil || delivered {
+			return e
+		}
+		path = "inbox/" + platform.ID()
+		// Persist cleanup intent before the upload, even if the API crashes or the PUT times out.
+		if _, e = s.DB.ExecContext(ctx, `INSERT INTO inbox_uploads(object_key,retry_at) VALUES(?,UTC_TIMESTAMP(6)+INTERVAL 1 HOUR)`, path); e != nil {
+			return e
+		}
+		if e = s.Objects.Put(ctx, path, "image/jpeg", picture); e != nil {
+			return e
+		}
 	}
 	tx, e := s.DB.BeginTx(ctx, nil)
 	if e != nil {
 		return e
 	}
 	defer tx.Rollback()
-	digest, path := "", ""
-	if len(picture) > 0 {
-		digest = fmt.Sprintf("%x", sha256.Sum256(picture))
-		path = "inbox/" + platform.ID()
-	}
-	// Permission is checked in the insert, never inferred from the contact list.
-	r, e := tx.ExecContext(ctx, `INSERT INTO messages(id,sender,recipient,body,picture_key,picture_bytes,digest) SELECT ?,a.id,b.id,?,NULLIF(?,''),?,? FROM accounts a JOIN accounts b ON b.id=? WHERE a.id=? AND a.discoverable AND a.enabled AND b.role='listener' AND b.enabled AND b.discoverable AND b.inbox`, id, text, path, len(picture), digest, peer, user)
+	// Permission may have changed while the object was in flight.
+	r, e := tx.ExecContext(ctx, `INSERT INTO messages(id,sender,recipient,body,picture_key,picture_bytes,digest) SELECT ?,a.id,b.id,?,NULLIF(?,''),?,?`+permittedPair, id, text, path, len(picture), digest, peer, user)
 	if duplicate(e) {
 		var same bool
 		e = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM messages WHERE id=? AND sender=? AND recipient=? AND BINARY body=BINARY ? AND digest=? AND NOT recalled)`, id, user, peer, text, digest).Scan(&same)
@@ -66,7 +86,8 @@ func (s Service) Send(ctx context.Context, user, peer, id, text string, picture 
 		return platform.ErrForbidden
 	}
 	if path != "" {
-		if e = s.Objects.Put(ctx, path, "image/jpeg", picture); e != nil {
+		// A committed message and its cleanup marker must never coexist, even on ambiguous commit.
+		if e = applied(tx.ExecContext(ctx, `DELETE FROM inbox_uploads WHERE object_key=? AND NOT discard`, path)); e != nil {
 			return e
 		}
 	}
