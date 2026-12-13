@@ -1,10 +1,12 @@
 # GitHub handoff
 
-Repository: [Pavio6/JM_music](https://github.com/Pavio6/JM_music). The integration target is `refactor/go-react`. `main` stays on the legacy product until the migration gates are met. The legacy branch `legacy/java-vue` and tag `legacy-java-vue` point to `e57d125`.
+Repository: [Pavio6/JM_music](https://github.com/Pavio6/JM_music). The integration target is `refactor/go-react`. `main` contains the M0–M2 development preview from [PR #29](https://github.com/Pavio6/JM_music/pull/29), not a production cutover. The exception recorded in #28 does not authorize subsequent merges. The legacy branch `legacy/java-vue` and tag `legacy-java-vue` point to `e57d125`.
 
 ## Review queue
 
-Review these draft changes from top to bottom. Each branch is based on the one above it, so its diff covers just one issue. After its parent lands, retarget the child to `refactor/go-react`, check the diff and rerun CI. Never merge a child into an unmerged feature branch. Preserve parent commits when merging or restack the descendants before proceeding.
+Review the M3–M5 stack in order: #48 → #50 → #52 → #54 → #56 → #58 → #60 → #62 → #64 → #66 → #68 → #70 → #72 → #74 → the responsive regression change for #75. See the [coverage record](milestones.md). Each branch is based on the one above it, so its diff covers just one issue. After its parent lands, retarget the child to `refactor/go-react`, check the diff and rerun CI. Never merge a child into an unmerged feature branch. Preserve parent commits when merging or restack the descendants before proceeding.
+
+## Historical M0–M2 integration (PRs #21–#27)
 
 | Issue | Branch | Review focus |
 |---|---|---|
@@ -19,6 +21,7 @@ Review these draft changes from top to bottom. Each branch is based on the one a
 ## Controls and verification
 
 - Each PR must have exactly one `Issue: #N` line, an open issue, one type, one priority, one status and at least one area. Verify the association again after label changes. Retest the merged commit before closing the issue. Keep legacy Dependabot updates separate from the rebuild.
-- Verify the `ci-gate` result on the integration branch and confirm both the skipped and required jobs in the check details. Check CodeQL results separately. Never use a green check as a substitute for independent review of security, privacy, CI permissions or migration logic.
+- Solo mode ([plan §13.7](../GO_REACT_REBUILD_PLAN.md)): require explicit maintainer risk acceptance for the named PR or stack. Record `Self-review only`, reviewed SHA, fixes, regression evidence, remaining risks and rollback. Include authorization boundaries and failure cases for sensitive changes. Restore non-author approval when a qualified reviewer is available. Never claim self-approval or bypass rulesets.
+- Check `ci-gate`, applicable CodeQL, dependency scans and regression results on the current base. Keep intermediate stack commits off `main`; merge only the complete, verified tree including all corrective PRs via a separate release issue and PR. Stop on unexpected changes, failed checks or unresolved blockers.
 - Templates, scheduled jobs and Dependabot configuration depend on the default branch. Do not switch the default branch just to activate them. GitHub repository settings are independent of YAML files. Check the live rules before merging.
 - Leave production secrets and deployment disabled for this local milestone. Preserve the final SHA, evidence, review decision and follow-up in the corresponding issue. Draft PRs and screenshots are not a release approval.

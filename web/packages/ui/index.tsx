@@ -13,10 +13,39 @@ void i18n.use(initReactI18next).init({
   lng: localStorage.language || "en",
   fallbackLng: "en",
   resources: {
-    en: { translation: {} },
+    en: {
+      translation: {
+        hideVideo: "Hide video",
+        showVideo: "Show video",
+        moveTrack: "Move draft to album",
+        renameListener: "Edit public alias",
+        renameArtist: "Rename artist",
+        renameAlbum: "Rename album",
+        removeCategory: "Remove category",
+        removeTerm: "Remove filter",
+        removePlacement: "Remove placement",
+        addTag: "Add tag",
+        addGenre: "Add genre",
+        addRegion: "Add region",
+        blockTerm: "Block phrase",
+        retire: "Move to trash",
+        recover: "Restore draft",
+      },
+    },
     zh: {
       translation: {
         "Sign in": "登录",
+        Register: "注册",
+        "Verification code": "验证码",
+        "New code": "换一张",
+        "Registration failed. Check the fields and code.":
+          "注册失败，请核对输入及验证码。",
+        "Use 3–32 letters, digits or underscores and a password of at least 12 characters (max 72 bytes).":
+          "账号限 3–32 位英文字母、数字或下划线，密码至少 12 个字符且不超过 72 字节。",
+        Avatar: "头像",
+        "Current password": "当前密码",
+        "New password": "新密码",
+        "Change password": "修改密码",
         Account: "账号",
         Password: "密码",
         "Sign in to listen": "登录，开始聆听",
@@ -25,9 +54,91 @@ void i18n.use(initReactI18next).init({
           "登录失败，请核对账号后重试。",
         Discover: "发现",
         Queue: "播放队列",
+        Library: "音乐库",
+        Community: "社区",
+        Profile: "个人资料",
+        Messages: "私信",
+        Online: "在线",
+        "Shared picture": "私信图片",
+        Comments: "评论",
+        Feedback: "意见反馈",
+        Connected: "已连接",
+        Reconnecting: "重新连接中",
+        "Display name": "昵称",
+        "About me": "简介",
+        "Public profile": "公开我的资料",
+        Followers: "粉丝列表",
+        Following: "关注列表",
+        "Shared playlists": "分享的歌单",
+        "Allow direct messages": "允许接收私信",
+        "No contacts": "还没有公开的用户",
+        "Follows you": "关注了你",
+        Follow: "关注",
+        Unfollow: "取消关注",
+        "Clear history": "清空会话",
+        "Clear only my history?": "仅清空我的聊天记录？",
+        "No messages": "暂无消息",
+        "Message recalled": "消息已撤回",
+        Read: "已读",
+        Sent: "已发送",
+        Recall: "撤回",
+        "Mark read": "标为已读",
+        Message: "消息",
+        Send: "发送",
+        "Messaging disabled": "私信未开放",
+        Older: "更早",
+        Latest: "最新",
+        Comment: "评论",
+        Reply: "回复",
+        Listener: "听众",
+        "Like comment": "点赞评论",
+        "New feedback": "提交反馈",
+        "Edit feedback": "编辑反馈",
+        "Liked songs": "喜欢的歌曲",
+        "Recently played": "最近播放",
+        "Most played": "常听歌曲",
+        "Top artists": "常听歌手",
+        "Top tracks": "热门歌曲",
+        song: "歌曲",
+        video: "音乐视频",
+        playlist: "歌单",
+        "Hot 50": "热歌榜",
+        "Rising 50": "飙升榜",
+        "New 50": "新歌榜",
+        "Today (UTC)": "今日收听 (UTC)",
+        min: "分钟",
+        Updated: "更新于",
+        "New playlist": "新建歌单",
+        Create: "创建",
+        Public: "公开",
+        Private: "私密",
+        Rename: "重命名",
+        "Delete playlist": "删除歌单",
+        "Delete playlist?": "确定删除歌单？",
+        Like: "收藏",
+        Unlike: "取消收藏",
+        "Add to playlist": "添加到歌单",
+        "Move up": "上移",
+        "Move down": "下移",
+        Remove: "移除",
+        "No tracks yet": "暂无曲目",
+        "Play next": "下一首播放",
+        "Library changed. Refresh first.": "音乐库已变化，请先刷新。",
         "Search songs, artists or albums": "搜索歌曲、歌手或专辑",
         "Now playing": "正在播放",
         "New releases": "最新发布",
+        "Editors’ picks": "编辑推荐",
+        "Playlist square": "歌单广场",
+        "Trending artists": "热门歌手",
+        Categories: "分类字典",
+        Genre: "曲风",
+        Region: "地区",
+        Tag: "标签",
+        addGenre: "添加曲风",
+        addRegion: "添加地区",
+        addTag: "添加标签",
+        removeCategory: "删除分类",
+        curate: "维护推荐歌单",
         "Listen now": "立即播放",
         "Search results": "搜索结果",
         "No matches": "没有找到歌曲",
@@ -46,6 +157,72 @@ void i18n.use(initReactI18next).init({
         Publish: "发布",
         Preview: "试听",
         Catalog: "音乐库",
+        Operations: "运营管理",
+        Overview: "概览",
+        Placements: "首页排期",
+        Filters: "敏感词",
+        Artists: "歌手管理",
+        Albums: "专辑管理",
+        removePlacement: "撤下推荐",
+        removeTerm: "移除过滤词",
+        blockTerm: "添加过滤词",
+        renameArtist: "编辑歌手",
+        renameAlbum: "编辑专辑",
+        Label: "推荐标签",
+        Start: "开始时间",
+        End: "结束时间",
+        Priority: "优先级",
+        Schedule: "保存排期",
+        Scheduled: "待生效",
+        Expired: "已过期",
+        schedule: "设置排期",
+        Listeners: "用户",
+        Jobs: "媒体任务",
+        Audit: "审计",
+        Tracks: "曲目管理",
+        "Daily plays": "每日播放",
+        Plays: "有效播放",
+        "Open feedback": "待回复反馈",
+        "Failed jobs": "失败任务",
+        Playlists: "歌单",
+        Enabled: "已启用",
+        Disabled: "已禁用",
+        Open: "待处理",
+        Replied: "已回复",
+        Hidden: "已隐藏",
+        Visible: "可见",
+        "Read only": "只读",
+        "Apply changes?": "确认提交操作？",
+        disable: "禁用",
+        enable: "启用",
+        revoke: "强制退出",
+        reply: "回复",
+        hide: "隐藏",
+        restore: "恢复",
+        retry: "重试",
+        unpublish: "下架",
+        publish: "发布",
+        rename: "重命名",
+        "No records": "暂无记录",
+        "Select row": "选择行",
+        "Action failed. Refresh first.": "操作失败，请刷新后重试。",
+        draft: "草稿",
+        Videos: "视频管理",
+        hideVideo: "下架视频",
+        showVideo: "上架视频",
+        moveTrack: "移动草稿至专辑",
+        retire: "移入回收站",
+        recover: "恢复草稿",
+        retired: "已移除",
+        renameListener: "编辑公开昵称",
+        "Replied feedback": "已回复反馈",
+        "Category mix": "公开歌单分类分布",
+        published: "已发布",
+        failed: "失败",
+        ready: "就绪",
+        pending: "待上传",
+        processing: "处理中",
+        queued: "排队中",
         "Add artist": "添加歌手",
         "Add album": "添加专辑",
         "New track": "新建歌曲",
@@ -56,7 +233,20 @@ void i18n.use(initReactI18next).init({
         Next: "下一首",
         Previous: "上一首",
         "No lyrics": "暂无歌词",
+        "Lyrics unavailable": "歌词加载失败",
+        "Playback mode": "播放模式",
+        "Repeat all": "列表循环",
+        "Repeat one": "单曲循环",
+        Shuffle: "随机播放",
+        Seek: "播放进度",
+        Volume: "音量",
         Audio: "音频",
+        "Invalid video file": "视频文件无效。",
+        "Music video": "音乐视频",
+        Download: "下载",
+        "Close video": "关闭视频",
+        "Media unavailable": "媒体不可用",
+        "Allow audio downloads": "允许下载音频",
         Cover: "封面",
         Lyrics: "歌词",
         Choose: "请选择",
@@ -134,13 +324,25 @@ export function Access({
   children,
 }: {
   studio?: boolean;
-  children: (logout: () => void) => ReactNode;
+  children: (logout: () => void, user: Session) => ReactNode;
 }) {
   const { t } = useTranslation();
   const [user, setUser] = useState<Session | null>();
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [challenge, setChallenge] = useState<{ id: string; url: string }>();
+  async function refreshCode() {
+    setBusy(true);
+    try {
+      setChallenge(await unwrap(api.POST("/registration-challenges")));
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
   function clear() {
+    setChallenge(undefined);
     setSession();
     setUser(null);
     setError(false);
@@ -179,7 +381,7 @@ export function Access({
             if (!(e instanceof Error && e.message === "unauthorized"))
               setError(true);
           });
-        })}
+        }, user)}
         {error && <p role="alert">{t("Load failed")}</p>}
       </QueryClientProvider>
     );
@@ -205,6 +407,18 @@ export function Access({
               password: String(f.get("password")),
             };
             try {
+              if (challenge) {
+                await unwrap(
+                  api.POST("/registrations", {
+                    body: {
+                      ...body,
+                      challenge: challenge.id,
+                      answer: String(f.get("answer")),
+                    },
+                  }),
+                );
+                setChallenge(undefined);
+              }
               accept(
                 await unwrap(
                   api.POST(studio ? "/admin/sessions" : "/sessions", { body }),
@@ -212,19 +426,36 @@ export function Access({
               );
             } catch {
               setError(true);
+              if (challenge) await refreshCode();
             } finally {
               setBusy(false);
             }
           }}
         >
           <Brand studio={studio} />
-          <h1>{t(studio ? "Welcome to Studio" : "Sign in to listen")}</h1>
+          <h1>
+            {t(
+              challenge
+                ? "Register"
+                : studio
+                  ? "Welcome to Studio"
+                  : "Sign in to listen",
+            )}
+          </h1>
+          {challenge && (
+            <small>
+              {t(
+                "Use 3–32 letters, digits or underscores and a password of at least 12 characters (max 72 bytes).",
+              )}
+            </small>
+          )}
           <label>
             {t("Account")}
             <input
               required
               autoComplete="username"
-              defaultValue={studio ? "admin" : "listener"}
+              key={challenge ? "signup" : "login"}
+              defaultValue={challenge ? "" : studio ? "admin" : "listener"}
               name="name"
             />
           </label>
@@ -232,19 +463,60 @@ export function Access({
             {t("Password")}
             <input
               required
-              autoComplete="current-password"
+              key={challenge ? "new" : "current"}
+              minLength={challenge ? 12 : undefined}
+              autoComplete={challenge ? "new-password" : "current-password"}
               type="password"
               name="password"
             />
           </label>
+          {challenge && (
+            <>
+              <button
+                type="button"
+                onClick={() => void refreshCode()}
+                disabled={busy}
+              >
+                <img width="144" src={challenge.url} alt="" />
+                {t("New code")}
+              </button>
+              <label>
+                {t("Verification code")}
+                <input
+                  required
+                  key={challenge.id}
+                  name="answer"
+                  pattern="[0-9]{6}"
+                  inputMode="numeric"
+                />
+              </label>
+            </>
+          )}
           {error && (
             <p role="alert">
-              {t("Could not sign in. Check the account and try again.")}
+              {t(
+                challenge
+                  ? "Registration failed. Check the fields and code."
+                  : "Could not sign in. Check the account and try again.",
+              )}
             </p>
           )}
           <button disabled={busy} className="primary">
-            {t("Sign in")}
+            {t(challenge ? "Register" : "Sign in")}
           </button>
+          {!studio && (
+            <button
+              disabled={busy}
+              type="button"
+              onClick={() => {
+                setError(false);
+                if (challenge) setChallenge(undefined);
+                else void refreshCode();
+              }}
+            >
+              {t(challenge ? "Sign in" : "Register")}
+            </button>
+          )}
         </form>
       </section>
     </main>

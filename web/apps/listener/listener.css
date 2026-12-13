@@ -181,6 +181,42 @@
   object-fit: cover;
   border-radius: 14px;
 }
+.shelves {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  padding: 10px 0 18px;
+}
+.shelves a {
+  flex: 0 0 clamp(132px, 17vw, 200px);
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+  align-content: start;
+}
+.shelves img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 16px;
+}
+.credits {
+  justify-content: center;
+}
+.credit-link,
+.credits a {
+  color: var(--accent);
+  border-radius: 22px;
+  min-height: 44px;
+  padding: 8px 16px;
+  background: var(--panel);
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.collection > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .collection h1 {
   margin: 12px 0;
 }
@@ -194,6 +230,79 @@
   align-items: center;
   justify-content: space-between;
   margin: 30px 0 10px;
+}
+.bar,
+.tabs,
+.song-line,
+.mini-song {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.bar,
+.tabs {
+  flex-wrap: wrap;
+  margin-block: 16px;
+}
+.bar :is(input:not([type="checkbox"]), select) {
+  width: min(310px, 100%);
+  min-width: 0;
+}
+.bar label:has(input[type="checkbox"]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.bar input[type="checkbox"] {
+  width: auto;
+  margin-right: 6px;
+}
+.tabs button,
+.bar h2 {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.tabs button {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 30px;
+}
+[aria-pressed="true"] {
+  color: var(--accent);
+}
+.tabs button[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.song-line {
+  border-bottom: 1px solid var(--line);
+  gap: 0;
+}
+.mini-song,
+.track {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.mini-song {
+  justify-content: flex-start;
+  padding: 8px;
+}
+.mini-song img {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+}
+.mini-song span,
+.mini-song small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mini-song small {
+  color: var(--sub);
 }
 .track {
   display: grid;
@@ -271,6 +380,9 @@ footer {
   gap: 10px;
   justify-content: center;
 }
+.controls .mode {
+  color: var(--accent);
+}
 .controls .primary {
   width: 44px;
   padding: 0;
@@ -339,13 +451,91 @@ footer {
 .expanded .controls {
   margin-top: 22px;
 }
-.expanded pre {
+.media-actions video {
+  max-height: 35dvh;
+  width: 100%;
+  background: black;
+}
+.expanded section:has(video) img {
+  display: none;
+}
+.media-actions button {
+  color: var(--accent);
+}
+.lyrics {
+  position: relative;
+  max-height: 68dvh;
+  overflow: auto;
+  scrollbar-width: thin;
+  color: var(--sub);
+  font-size: clamp(18px, 1.8vw, 28px);
+  font-weight: 640;
+  overflow-wrap: anywhere;
+}
+.lyrics button {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+  font: inherit;
+}
+.lyrics [aria-current] {
+  color: var(--accent);
+  background: var(--line);
+}
+.lyrics pre {
   font-family: inherit;
   font-size: clamp(21px, 2vw, 32px);
   font-weight: 640;
   line-height: 1.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.portrait {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.contacts {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) 2fr;
+  gap: 18px;
+  align-items: start;
+}
+.card {
+  background: var(--panel);
+  padding: 20px;
+  border-radius: 16px;
+  margin-block: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.card label {
+  margin-bottom: 14px;
+}
+.card input[type="checkbox"] {
+  width: 18px;
+  accent-color: var(--accent);
+  margin-right: 10px;
+}
+.card article {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.bubble,
+.card blockquote {
+  background: var(--line);
+  padding: 12px 16px;
+  max-width: 80%;
+  width: fit-content;
+  margin: 12px 0;
+  border-radius: 18px 18px 18px 4px;
+}
+.bubble.mine {
+  margin-left: auto;
+  border-radius: 18px 18px 4px 18px;
+  border: 1px solid var(--accent);
 }
 @media (max-width: 1050px) {
   .shell {
@@ -382,12 +572,19 @@ footer {
     display: none;
   }
   .shell nav {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     margin: 0;
   }
   .shell aside nav a {
     font-size: 14px;
     gap: 8px;
+  }
+  .contacts {
+    display: block;
+  }
+  .shell aside nav a {
+    font-size: 0;
+    gap: 0;
   }
   .discover header {
     flex-wrap: wrap;
@@ -402,7 +599,7 @@ footer {
     width: 100%;
   }
   .discover kbd,
-  .track span,
+  .track > span,
   .track > svg,
   .volume,
   .current > svg {
@@ -432,7 +629,7 @@ footer {
     margin: 16px 0 6px;
   }
   .track {
-    grid-template-columns: 21px 44px 1fr 40px;
+    grid-template-columns: 21px 44px minmax(0, 1fr) 40px;
     gap: 9px;
     padding: 9px 0;
   }
@@ -472,8 +669,18 @@ footer {
     grid-template-columns: 1fr;
     padding: 10vh 7vw;
   }
-  .expanded pre {
+  .expanded img {
+    max-height: 30dvh;
+    margin-bottom: 12px;
+  }
+  .expanded .controls {
+    margin-top: 8px;
+  }
+  .lyrics {
+    max-height: 30dvh;
+  }
+  .lyrics :is(pre, button) {
     text-align: center;
-    font-size: 20px;
+    font-size: 18px;
   }
 }

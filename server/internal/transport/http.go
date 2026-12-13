@@ -14,8 +14,11 @@ import (
 	"github.com/Pavio6/JM_music/server/internal/app"
 	"github.com/Pavio6/JM_music/server/internal/modules/catalog"
 	"github.com/Pavio6/JM_music/server/internal/modules/catalog/store"
+	"github.com/Pavio6/JM_music/server/internal/modules/community"
 	"github.com/Pavio6/JM_music/server/internal/modules/identity"
+	"github.com/Pavio6/JM_music/server/internal/modules/library"
 	"github.com/Pavio6/JM_music/server/internal/modules/media"
+	"github.com/Pavio6/JM_music/server/internal/modules/operations"
 	"github.com/Pavio6/JM_music/server/internal/modules/playback"
 	"github.com/Pavio6/JM_music/server/internal/platform"
 	"github.com/gin-gonic/gin"
@@ -23,16 +26,19 @@ import (
 )
 
 type handler struct {
+	ops          operations.Service
 	auth         identity.Service
 	library      catalog.Service
 	media        media.Service
 	queues       playback.Service
+	collections  library.Service
+	social       community.Service
 	role, origin string
 }
 
 // Router binds the site role to a dedicated listener, never to a client-supplied header.
 func Router(r app.Resources, admin bool) http.Handler {
-	h := handler{auth: identity.Service{DB: r.DB, Cache: r.Cache}, library: catalog.Service{DB: r.DB, Objects: r.Objects, Queries: store.New(r.DB)}, media: media.Service{DB: r.DB, Objects: r.Objects}, queues: playback.Service{DB: r.DB}, role: "listener", origin: "http://127.0.0.1:5173"}
+	h := handler{ops: operations.Service{DB: r.DB}, social: community.Service{DB: r.DB, Objects: r.Objects}, collections: library.Service{DB: r.DB}, auth: identity.Service{DB: r.DB, Cache: r.Cache}, library: catalog.Service{DB: r.DB, Objects: r.Objects, Queries: store.New(r.DB)}, media: media.Service{DB: r.DB, Objects: r.Objects}, queues: playback.Service{DB: r.DB}, role: "listener", origin: "http://127.0.0.1:5173"}
 	if admin {
 		h.role = "admin"
 		h.origin = "http://localhost:5174"
@@ -78,22 +84,31 @@ func (h handler) guard(c *gin.Context) {
 	c.Set("requestID", platform.ID())
 	c.Header("Cache-Control", "no-store")
 	c.Header("X-Content-Type-Options", "nosniff")
-	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
+	timeout := 10 * time.Second
+	if c.FullPath() == "/api/v1/me/events" {
+		timeout = 30 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), timeout)
 	defer cancel()
 	c.Request = c.Request.WithContext(ctx)
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 32768)
 	path := strings.TrimPrefix(c.FullPath(), "/api/v1")
+	limit := int64(32768)
+	if path == "/me/avatar" || path == "/me/conversations/:peer/pictures/:id" {
+		limit = 2 << 20
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
+	registration := path == "/registrations" || path == "/registration-challenges"
 	admin := h.role == "admin"
-	if !admin && (strings.HasPrefix(path, "/admin/") || strings.HasPrefix(path, "/uploads")) || admin && path == "/sessions" {
+	if !admin && (strings.HasPrefix(path, "/admin/") || strings.HasPrefix(path, "/uploads")) || admin && (registration || path == "/sessions" || strings.HasPrefix(path, "/me/")) {
 		fail(c, platform.ErrForbidden)
 		return
 	}
 	write := c.Request.Method != "GET"
-	if write && c.GetHeader("Origin") != h.origin {
+	if (write || path == "/me/events") && c.GetHeader("Origin") != h.origin {
 		fail(c, platform.ErrForbidden)
 		return
 	}
-	if path == "/sessions" || path == "/admin/sessions" {
+	if registration || path == "/sessions" || path == "/admin/sessions" {
 		c.Next()
 		return
 	}
@@ -104,6 +119,10 @@ func (h handler) guard(c *gin.Context) {
 		return
 	}
 	if write && subtle.ConstantTimeCompare([]byte(user.CSRF), []byte(c.GetHeader("X-CSRF-Token"))) != 1 {
+		fail(c, platform.ErrForbidden)
+		return
+	}
+	if write && user.ReadOnly && !(path == "/me" && c.Request.Method == "DELETE") {
 		fail(c, platform.ErrForbidden)
 		return
 	}
@@ -150,7 +169,7 @@ func (h handler) Login(c *gin.Context) {
 func (h handler) AdminLogin(c *gin.Context) { h.Login(c) }
 func (h handler) Me(c *gin.Context) {
 	u := actor(c)
-	c.JSON(200, Session{Role: u.Role, Name: u.Name, Csrf: u.CSRF})
+	c.JSON(200, Session{Role: u.Role, Name: u.Name, Csrf: u.CSRF, ReadOnly: u.ReadOnly})
 }
 func (h handler) Logout(c *gin.Context) {
 	token, _ := c.Cookie("jm_" + h.role)
@@ -221,17 +240,21 @@ func (h handler) Draft(c *gin.Context) {
 	if req.Lyrics != nil {
 		lyrics = *req.Lyrics
 	}
-	id, e := h.library.Draft(c.Request.Context(), actor(c).ID, name, req.AlbumId, req.Audio, req.Cover, lyrics)
+	video := ""
+	if req.Video != nil {
+		video = *req.Video
+	}
+	id, e := h.library.Draft(c.Request.Context(), actor(c).ID, catalog.Draft{Name: name, Album: req.AlbumId, Audio: req.Audio, Cover: req.Cover, Lyrics: lyrics, Video: video, Downloadable: req.Downloadable != nil && *req.Downloadable})
 	respond(c, 201, Option{Id: id, Name: name}, e)
 }
 func (h handler) Publish(c *gin.Context, id string) {
-	respond(c, 204, nil, h.library.Publish(c.Request.Context(), actor(c).ID, id))
+	respond(c, 204, nil, h.ops.Apply(c.Request.Context(), actor(c).ID, "publish", "", []string{id}))
 }
-func (h handler) songs(c *gin.Context, owner, q string, ids []string) {
-	rows, e := h.library.Songs(c.Request.Context(), owner, q, ids)
+func (h handler) songs(c *gin.Context, owner, q string, ids []string, f catalog.Search) {
+	rows, e := h.library.Songs(c.Request.Context(), owner, q, ids, f)
 	songs := make([]Song, len(rows))
 	for i, v := range rows {
-		songs[i] = Song{Id: v.ID, Name: v.Name, Artist: v.Artist, Album: v.Album, Cover: v.Cover, DurationMs: int(v.DurationMs), Status: v.Status}
+		songs[i] = Song{Liked: v.LikedSong.Valid, ArtistFollowed: v.FollowedArtist.Valid, Id: v.ID, Name: v.Name, Artist: v.Artist, Album: v.Album, ArtistId: v.ArtistID, AlbumId: v.AlbumID, Cover: v.Cover, DurationMs: int(v.DurationMs), Status: v.Status, Video: v.VideoID.Valid && (v.VideoVisible || owner != ""), Downloadable: v.Downloadable}
 	}
 	respond(c, 200, songs, e)
 }
@@ -248,9 +271,31 @@ func (h handler) Search(c *gin.Context, p SearchParams) {
 		}
 		ids = strings.Split(*p.Ids, ",")
 	}
-	h.songs(c, "", q, ids)
+	f := catalog.Search{Viewer: actor(c).ID}
+	if p.Field != nil {
+		f.Field = string(*p.Field)
+	}
+	if p.Artist != nil {
+		f.Artist = *p.Artist
+	}
+	if p.Album != nil {
+		f.Album = *p.Album
+	}
+	h.songs(c, "", q, ids, f)
 }
-func (h handler) Studio(c *gin.Context) { h.songs(c, actor(c).ID, "", nil) }
+func (h handler) Studio(c *gin.Context) { h.songs(c, actor(c).ID, "", nil, catalog.Search{}) }
+func (h handler) Video(c *gin.Context, id string) {
+	url, e := h.library.Video(c.Request.Context(), actor(c).ID, id)
+	respond(c, 200, Grant{Url: url, ExpiresIn: 900}, e)
+}
+func (h handler) Download(c *gin.Context, id string) {
+	if h.role != "listener" {
+		fail(c, platform.ErrForbidden)
+		return
+	}
+	url, e := h.library.Download(c.Request.Context(), id)
+	respond(c, 200, Grant{Url: url, ExpiresIn: 60}, e)
+}
 func (h handler) Grant(c *gin.Context, id string) {
 	url, lyrics, e := h.library.Grant(c.Request.Context(), actor(c).ID, id)
 	respond(c, 200, Grant{Url: url, Lyrics: lyrics, ExpiresIn: 900}, e)

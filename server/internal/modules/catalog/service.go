@@ -41,17 +41,23 @@ func (s Service) AddAlbum(ctx context.Context, name, artist string) (string, err
 	return id, s.Queries.AddAlbum(ctx, store.AddAlbumParams{ID: id, Name: name, ArtistID: artist})
 }
 
+type Draft struct {
+	Name, Album, Audio, Cover, Lyrics, Video string
+	Downloadable                             bool
+}
+
 // Draft checks ownership, purpose and readiness in the same statement as creation.
-func (s Service) Draft(ctx context.Context, owner, name, album, audio, cover, lyrics string) (string, error) {
-	if !valid(name) {
+func (s Service) Draft(ctx context.Context, owner string, d Draft) (string, error) {
+	if !valid(d.Name) {
 		return "", platform.ErrInvalid
 	}
 	id := platform.ID()
-	res, e := s.DB.ExecContext(ctx, `INSERT INTO songs(id,name,album_id,owner_id,audio_id,cover_id,lyrics_id)
- SELECT ?,?,?,?,a.id,c.id,l.id FROM assets a
+	res, e := s.DB.ExecContext(ctx, `INSERT INTO songs(id,name,album_id,owner_id,audio_id,cover_id,lyrics_id,video_id,downloadable)
+ SELECT ?,?,?,?,a.id,c.id,l.id,v.id,? FROM assets a
  JOIN assets c ON c.id=? AND c.kind='cover' AND c.owner_id=a.owner_id AND c.status='ready'
  LEFT JOIN assets l ON l.id=? AND l.kind='lyrics' AND l.owner_id=a.owner_id AND l.status='ready'
- WHERE a.id=? AND a.owner_id=? AND a.kind='audio' AND a.status='ready' AND (?='' OR l.id IS NOT NULL)`, id, name, album, owner, cover, lyrics, audio, owner, lyrics)
+ LEFT JOIN assets v ON v.id=? AND v.kind='video' AND v.owner_id=a.owner_id AND v.status='ready'
+ WHERE a.id=? AND a.owner_id=? AND a.kind='audio' AND a.status='ready' AND (?='' OR l.id IS NOT NULL) AND (?='' OR v.id IS NOT NULL)`, id, d.Name, d.Album, owner, d.Downloadable, d.Cover, d.Lyrics, d.Video, d.Audio, owner, d.Lyrics, d.Video)
 	if e != nil {
 		return "", e
 	}
@@ -62,33 +68,22 @@ func (s Service) Draft(ctx context.Context, owner, name, album, audio, cover, ly
 	return id, e
 }
 
-// Publish commits the state change and the audit entry together.
-func (s Service) Publish(ctx context.Context, owner, id string) error {
-	tx, e := s.DB.BeginTx(ctx, nil)
-	if e != nil {
-		return e
-	}
-	defer tx.Rollback()
-	res, e := tx.ExecContext(ctx, "UPDATE songs SET status='published' WHERE id=? AND owner_id=? AND status='draft'", id, owner)
-	if e != nil {
-		return e
-	}
-	if n, _ := res.RowsAffected(); n != 1 {
-		return platform.ErrConflict
-	}
-	_, e = tx.ExecContext(ctx, "INSERT INTO audit_log(actor,action,target) VALUES (?,'publish',?)", owner, id)
-	if e != nil {
-		return e
-	}
-	return tx.Commit()
-}
-
 // Songs includes private drafts only for their owner in the studio.
-func (s Service) Songs(ctx context.Context, studioOwner, q string, ids []string) ([]store.SongsRow, error) {
+type Search struct{ Viewer, Field, Artist, Album string }
+
+func (s Service) Songs(ctx context.Context, studioOwner, q string, ids []string, f Search) ([]store.SongsRow, error) {
+	switch f.Field {
+	case "", "all", "artist", "album", "track", "video":
+	default:
+		return nil, platform.ErrInvalid
+	}
+	if (f.Artist != "" && len(f.Artist) != 32) || (f.Album != "" && len(f.Album) != 32) {
+		return nil, platform.ErrInvalid
+	}
 	if utf8.RuneCountInString(q) > 120 || len(ids) > 100 {
 		return nil, platform.ErrInvalid
 	}
-	rows, e := s.Queries.Songs(ctx, store.SongsParams{StudioOwner: studioOwner, Term: q, EmptySearch: q == "", FullCatalog: len(ids) == 0, SongIds: ids})
+	rows, e := s.Queries.Songs(ctx, store.SongsParams{Viewer: f.Viewer, StudioOwner: studioOwner, Category: f.Field, ArtistID: f.Artist, AnyArtist: f.Artist == "", AlbumID: f.Album, AnyAlbum: f.Album == "", AnyMedia: f.Field != "video", Term: q, EmptySearch: q == "", FullCatalog: len(ids) == 0, SongIds: ids})
 	if e != nil {
 		return nil, e
 	}
@@ -99,6 +94,25 @@ func (s Service) Songs(ctx context.Context, studioOwner, q string, ids []string)
 		}
 	}
 	return rows, nil
+}
+
+func (s Service) Video(ctx context.Context, owner, id string) (string, error) {
+	var key string
+	e := s.DB.QueryRowContext(ctx, `SELECT a.object_key FROM songs s JOIN assets a ON s.video_id=a.id WHERE s.id=? AND ((s.status='published' AND s.video_visible) OR s.owner_id=?) AND a.status='ready'`, id, owner).Scan(&key)
+	if e != nil {
+		return "", e
+	}
+	return s.Objects.URL(ctx, key)
+}
+
+// Download never inherits draft preview or general playback privileges.
+func (s Service) Download(ctx context.Context, id string) (string, error) {
+	var key, mime string
+	e := s.DB.QueryRowContext(ctx, `SELECT a.object_key,a.mime FROM songs s JOIN assets a ON s.audio_id=a.id WHERE s.id=? AND s.status='published' AND s.downloadable AND a.status='ready'`, id).Scan(&key, &mime)
+	if e != nil {
+		return "", e
+	}
+	return s.Objects.Download(ctx, key, mime)
 }
 
 // Grant signs only published sources or the caller's own draft.

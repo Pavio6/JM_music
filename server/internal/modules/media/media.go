@@ -27,7 +27,7 @@ type Service struct {
 
 // Begin limits each file by purpose. Only the staging prefix is browser-writable.
 func (s Service) Begin(ctx context.Context, owner, kind string, size int64) (string, string, error) {
-	limit := map[string]int64{"audio": 32 << 20, "cover": 5 << 20, "lyrics": 256 << 10}[kind]
+	limit := map[string]int64{"audio": 32 << 20, "cover": 5 << 20, "lyrics": 256 << 10, "video": 64 << 20}[kind]
 	if size <= 0 || size > limit {
 		return "", "", platform.ErrInvalid
 	}
@@ -66,14 +66,15 @@ func (s Service) Process(ctx context.Context) error {
 	defer tx.Rollback()
 	var id, kind string
 	var size int64
-	var attempt int
-	e = tx.QueryRowContext(ctx, `SELECT id,kind,size_bytes,attempt FROM assets WHERE status IN ('queued','processing') AND available_at<=NOW(6) ORDER BY available_at LIMIT 1 FOR UPDATE SKIP LOCKED`).Scan(&id, &kind, &size, &attempt)
+	var attempt, retryFrom int
+	e = tx.QueryRowContext(ctx, `SELECT id,kind,size_bytes,attempt,retry_from FROM assets WHERE status IN ('queued','processing') AND available_at<=NOW(6) ORDER BY available_at LIMIT 1 FOR UPDATE SKIP LOCKED`).Scan(&id, &kind, &size, &attempt, &retryFrom)
 	if e != nil {
 		return e
 	}
 	// A timed-out or crashed worker may never persist its final failure.
 	const maxAttempts = 3
-	if attempt >= maxAttempts {
+	// Never reset the fencing token when an operator issues a retry.
+	if attempt-retryFrom >= maxAttempts {
 		if _, e = tx.ExecContext(ctx, `UPDATE assets SET status='failed' WHERE id=?`, id); e != nil {
 			return e
 		}
@@ -100,7 +101,7 @@ func (s Service) Process(ctx context.Context) error {
 	}
 	if err != nil {
 		status = "queued"
-		if errors.Is(err, platform.ErrInvalid) || attempt+1 >= maxAttempts {
+		if errors.Is(err, platform.ErrInvalid) || attempt+1-retryFrom >= maxAttempts {
 			status = "failed"
 		}
 	}
@@ -111,6 +112,10 @@ func (s Service) Process(ctx context.Context) error {
 func validate(kind string, data []byte) ([]byte, string, int, error) {
 	invalid := platform.ErrInvalid
 	switch kind {
+	case "video":
+		if ms := videoDuration(data); ms > 0 {
+			return data, "video/mp4", ms, nil
+		}
 	case "lyrics":
 		if utf8.Valid(data) && !bytes.ContainsRune(data, 0) {
 			return data, "text/plain; charset=utf-8", 0, nil

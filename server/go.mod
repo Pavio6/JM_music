@@ -3,9 +3,11 @@ module github.com/Pavio6/JM_music/server
 go 1.27.5
 
 require (
+	github.com/abema/go-mp4 v1.8.0
 	github.com/aws/aws-sdk-go-v2 v1.47.5
 	github.com/aws/aws-sdk-go-v2/credentials v1.20.13
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.114.6
+	github.com/coder/websocket v1.8.16
 	github.com/gin-gonic/gin v1.12.0
 	github.com/go-sql-driver/mysql v1.10.1
 	github.com/hajimehoshi/go-mp3 v0.3.4
@@ -13,6 +15,7 @@ require (
 	github.com/pressly/goose/v3 v3.27.3
 	github.com/redis/go-redis/v9 v9.23.0
 	golang.org/x/crypto v0.61.0
+	golang.org/x/image v0.46.0
 )
 
 require (

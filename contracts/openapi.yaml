@@ -11,6 +11,40 @@ paths:
       responses: &session
         '200': {description: Authenticated, content: {application/json: {schema: {$ref: '#/components/schemas/Session'}}}}
         default: {$ref: '#/components/responses/Error'}
+  /registration-challenges:
+    post:
+      operationId: Challenge
+      responses:
+        '200': {description: Single-use registration challenge, content: {application/json: {schema: {$ref: '#/components/schemas/Ticket'}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /registrations:
+    post:
+      operationId: Register
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Registration'}}}
+      responses: &completed {'204': {description: Completed}, default: {$ref: '#/components/responses/Error'}}
+  /me/password:
+    put:
+      operationId: ChangePassword
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PasswordChange'}}}
+      responses: *completed
+  /me/avatar:
+    put:
+      operationId: SetAvatar
+      requestBody: &pictureBody
+        required: true
+        content: {application/octet-stream: {schema: {type: string, format: binary}}}
+      responses: *completed
+  /me/avatars/{id}:
+    get:
+      operationId: Avatar
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      responses: &jpeg
+        '200': {description: Private picture, content: {image/jpeg: {schema: {type: string, format: binary}}}}
+        default: {$ref: '#/components/responses/Error'}
   /admin/sessions:
     post:
       <<: *login
@@ -18,6 +52,43 @@ paths:
   /me:
     get: {operationId: Me, responses: *session}
     delete: {operationId: Logout, responses: &empty {'204': {description: Done}, default: {$ref: '#/components/responses/Error'}}}
+  /admin/operations:
+    get:
+      operationId: Operations
+      parameters:
+        - {name: section, in: query, required: true, schema: {type: string}}
+        - {name: page, in: query, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        '200': {description: Studio operations page, content: {application/json: {schema: {$ref: '#/components/schemas/OperationPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /admin/placements/{id}:
+    put:
+      operationId: Schedule
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Placement'}}}
+      responses: *empty
+  /admin/collections:
+    get:
+      operationId: Collections
+      responses:
+        '200': {description: Owned collections, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Playlist'}}}}}
+  /admin/collections/{id}:
+    parameters: &id [{name: id, in: path, required: true, schema: {type: string}}]
+    put:
+      operationId: Curate
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PlaylistInput'}}}
+      responses: *empty
+  /admin/actions:
+    post:
+      operationId: AdminAction
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/OperationInput'}}}
+      responses: *empty
   /admin/artists:
     get:
       operationId: Artists
@@ -32,6 +103,8 @@ paths:
       responses: &created
         '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Option'}}}}
         default: {$ref: '#/components/responses/Error'}
+  /me/placements:
+    get: {operationId: Placements, responses: *options}
   /admin/albums:
     get:
       operationId: Albums
@@ -53,7 +126,7 @@ paths:
         '201': {description: Signed PUT, content: {application/json: {schema: {$ref: '#/components/schemas/Ticket'}}}}
         default: {$ref: '#/components/responses/Error'}
   /uploads/{id}/complete:
-    parameters: &id [{name: id, in: path, required: true, schema: {type: string}}]
+    parameters: *id
     post: {operationId: Complete, responses: *empty}
   /uploads/{id}:
     parameters: *id
@@ -78,8 +151,21 @@ paths:
       operationId: Search
       parameters:
         - {name: q, in: query, schema: {type: string, maxLength: 120}}
+        - {name: field, in: query, schema: {type: string, enum: [all, track, artist, album, video]}}
+        - {name: artist, in: query, schema: {type: string}}
+        - {name: album, in: query, schema: {type: string}}
         - {name: ids, in: query, description: Comma-separated queue IDs, schema: {type: string, maxLength: 3299}}
       responses: *songs
+  /songs/{id}/download-grants:
+    parameters: *id
+    post:
+      operationId: Download
+      responses: &assetGrant
+        '200': {description: Short-lived scoped media URL, content: {application/json: {schema: {$ref: '#/components/schemas/Grant'}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /songs/{id}/video-grants:
+    parameters: *id
+    post: {operationId: Video, responses: *assetGrant}
   /songs/{id}/playback-grants:
     parameters: *id
     post:
@@ -87,6 +173,137 @@ paths:
       responses:
         '200': {description: Short-lived playback URL, content: {application/json: {schema: {$ref: '#/components/schemas/Grant'}}}}
         default: {$ref: '#/components/responses/Error'}
+  /me/community:
+    get:
+      operationId: Community
+      responses:
+        '200': {description: My settings and visible contacts, content: {application/json: {schema: {$ref: '#/components/schemas/Community'}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /me/profiles/{id}/{section}:
+    get:
+      operationId: ProfileLinks
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: section, in: path, required: true, schema: {type: string, enum: [followers, following, playlists]}}
+      responses: *options
+  /me/profile:
+    put:
+      operationId: SaveProfile
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ProfileInput'}}}
+      responses: *empty
+  /me/follows/{id}:
+    parameters: *id
+    put: {operationId: Follow, responses: *empty}
+    delete: {operationId: Unfollow, responses: *empty}
+  /me/feedback/{id}:
+    parameters: *id
+    put:
+      operationId: SaveFeedback
+      requestBody: &textInput
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TextInput'}}}
+      responses: *empty
+    delete: {operationId: DeleteFeedback, responses: *empty}
+  /me/comments/{id}:
+    parameters: *id
+    get:
+      operationId: Comments
+      parameters: &before [{name: before, in: query, schema: {type: integer, format: int64}}]
+      responses:
+        '200': {description: Visible song comments, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Comment'}}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: Comment
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/CommentInput'}}}
+      responses: *empty
+  /me/likes/{id}:
+    parameters: *id
+    put: {operationId: LikeComment, responses: *empty}
+    delete: {operationId: UnlikeComment, responses: *empty}
+  /me/conversations/{id}:
+    parameters: *id
+    get:
+      operationId: Messages
+      parameters: *before
+      responses:
+        '200': {description: My conversation with this contact, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Message'}}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete: {operationId: ClearConversation, responses: *empty}
+    post:
+      operationId: SendMessage
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MessageInput'}}}
+      responses: *empty
+  /me/messages/{id}:
+    parameters: *id
+    delete: {operationId: RecallMessage, responses: *empty}
+    put: {operationId: ReadMessage, responses: *empty}
+  /me/conversations/{peer}/pictures/{id}:
+    parameters:
+      - {name: peer, in: path, required: true, schema: {type: string}}
+      - {name: id, in: path, required: true, schema: {type: string}}
+    put: {operationId: SendPicture, requestBody: *pictureBody, responses: *empty}
+  /me/pictures/{id}:
+    parameters: *id
+    get: {operationId: Picture, responses: *jpeg}
+  /me/changes:
+    get:
+      operationId: InboxChanges
+      parameters: [{name: after, in: query, required: true, schema: {type: integer, format: int64, minimum: 0}}]
+      responses:
+        '200': {description: Ordered private inbox changes, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/InboxEvent'}}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /me/events:
+    get:
+      operationId: Events
+      responses:
+        '101': {description: Authenticated WebSocket invalidation stream}
+        default: {$ref: '#/components/responses/Error'}
+  /me/library:
+    get:
+      operationId: Library
+      responses:
+        '200': {description: Personal library and public collections, content: {application/json: {schema: {$ref: '#/components/schemas/Library'}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /me/playlists/{id}:
+    parameters: *id
+    put:
+      operationId: SavePlaylist
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PlaylistInput'}}}
+      responses: *empty
+    delete:
+      operationId: DeletePlaylist
+      parameters: [{name: version, in: query, required: true, schema: {type: integer}}]
+      responses: *empty
+  /me/favorites/{kind}/{id}:
+    parameters:
+      - {name: kind, in: path, required: true, schema: {type: string}}
+      - {name: id, in: path, required: true, schema: {type: string}}
+    put: {operationId: Favorite, responses: *empty}
+    delete: {operationId: Unfavorite, responses: *empty}
+  /me/starts/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+    put:
+      operationId: StartMedia
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MediaStart'}}}
+      responses: *empty
+  /me/listens/{id}:
+    parameters: *id
+    put:
+      operationId: RecordListen
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ListenInput'}}}
+      responses: *empty
   /me/queue:
     get: {operationId: Queue, responses: &queue {'200': {description: Saved queue, content: {application/json: {schema: {$ref: '#/components/schemas/Queue'}}}}, default: {$ref: '#/components/responses/Error'}}}
     put:
@@ -101,14 +318,44 @@ components:
       description: Request failed
       content: {application/json: {schema: {type: object, required: [code, message, requestId], properties: {code: {type: string}, message: {type: string}, requestId: {type: string}}}}}
   schemas:
+    Registration:
+      type: object
+      required: [name, password, challenge, answer]
+      properties: {name: {type: string}, password: {type: string, format: password}, challenge: {type: string}, answer: {type: string}}
+    PasswordChange:
+      type: object
+      required: [current, password]
+      properties: {current: {type: string, format: password}, password: {type: string, format: password}}
     Credentials:
       type: object
       required: [name, password]
       properties: {name: {type: string}, password: {type: string, format: password}}
     Session:
       type: object
-      required: [name, csrf, role]
-      properties: {name: {type: string}, csrf: {type: string}, role: {type: string}}
+      required: [name, csrf, role, readOnly]
+      properties: {name: {type: string}, csrf: {type: string}, role: {type: string}, readOnly: {type: boolean}}
+    OperationPage:
+      type: object
+      required: [rows, total, asOf]
+      properties:
+        total: {type: integer}
+        asOf: {type: string}
+        rows: {type: array, items: {$ref: '#/components/schemas/OperationRow'}}
+    OperationRow:
+      type: object
+      required: [id, title, detail, status]
+      properties: {id: {type: string}, title: {type: string}, detail: {type: string}, status: {type: string}}
+    Placement:
+      type: object
+      required: [label, start, end, priority]
+      properties: {label: {type: string}, start: {type: integer, format: int64}, end: {type: integer, format: int64}, priority: {type: integer}}
+    OperationInput:
+      type: object
+      required: [action, ids, text]
+      properties:
+        action: {type: string, enum: [disable, enable, revoke, reply, hide, restore, retry, unpublish, publish, rename, removePlacement, blockTerm, removeTerm, renameAlbum, renameArtist, addGenre, addRegion, addTag, removeCategory, moveTrack, retire, recover, hideVideo, showVideo, renameListener]}
+        ids: {type: array, items: {type: string}, minItems: 1, maxItems: 50}
+        text: {type: string, maxLength: 1000}
     Name:
       type: object
       required: [name]
@@ -124,7 +371,7 @@ components:
     UploadRequest:
       type: object
       required: [kind, size]
-      properties: {kind: {type: string, enum: [audio, cover, lyrics]}, size: {type: integer, format: int64}}
+      properties: {kind: {type: string, enum: [audio, cover, lyrics, video]}, size: {type: integer, format: int64}}
     Ticket:
       type: object
       required: [id, url]
@@ -136,15 +383,114 @@ components:
     DraftInput:
       type: object
       required: [name, albumId, audio, cover]
-      properties: {name: {type: string}, albumId: {type: string}, audio: {type: string}, cover: {type: string}, lyrics: {type: string}}
+      properties: {name: {type: string}, albumId: {type: string}, audio: {type: string}, cover: {type: string}, lyrics: {type: string}, video: {type: string}, downloadable: {type: boolean}}
     Song:
       type: object
-      required: [id, name, artist, album, cover, status, durationMs]
-      properties: {id: {type: string}, name: {type: string}, artist: {type: string}, album: {type: string}, cover: {type: string}, status: {type: string}, durationMs: {type: integer}}
+      required: [id, name, artist, album, artistId, albumId, cover, status, durationMs, video, downloadable, liked, artistFollowed]
+      properties: {id: {type: string}, name: {type: string}, artist: {type: string}, album: {type: string}, artistId: {type: string}, albumId: {type: string}, liked: {type: boolean}, artistFollowed: {type: boolean}, cover: {type: string}, status: {type: string}, durationMs: {type: integer}, video: {type: boolean}, downloadable: {type: boolean}}
     Grant:
       type: object
       required: [url, lyrics, expiresIn]
       properties: {url: {type: string}, lyrics: {type: string}, expiresIn: {type: integer}}
+    TextInput:
+      type: object
+      required: [text]
+      properties: {text: {type: string, maxLength: 1000}}
+    ProfileInput:
+      type: object
+      required: [alias, bio, public, inbox, showFollowers, showFollowing, showPlaylists]
+      properties: &profileFields
+        alias: {type: string, maxLength: 60}
+        bio: {type: string, maxLength: 240}
+        public: {type: boolean}
+        inbox: {type: boolean}
+        showFollowers: {type: boolean}
+        showFollowing: {type: boolean}
+        showPlaylists: {type: boolean}
+    Profile:
+      type: object
+      required: [id, alias, bio, public, inbox, following, follower, unread, avatar, online, showFollowers, showFollowing, showPlaylists]
+      properties:
+        <<: *profileFields
+        id: {type: string}
+        following: {type: boolean}
+        avatar: {type: boolean}
+        online: {type: boolean}
+        follower: {type: boolean}
+        unread: {type: integer}
+    Feedback:
+      type: object
+      required: [id, text, reply]
+      properties: {id: {type: string}, text: {type: string}, reply: {type: string}}
+    Community:
+      type: object
+      required: [me, people, feedback]
+      properties:
+        me: {$ref: '#/components/schemas/Profile'}
+        people: {type: array, items: {$ref: '#/components/schemas/Profile'}}
+        feedback: {type: array, items: {$ref: '#/components/schemas/Feedback'}}
+    CommentInput:
+      type: object
+      required: [text, parent]
+      properties: {text: {type: string}, parent: {type: string}}
+    Comment:
+      type: object
+      required: [id, seq, text, parent, author, likes, liked]
+      properties: {id: {type: string}, seq: {type: integer, format: int64}, text: {type: string}, parent: {type: string}, author: {type: string}, likes: {type: integer}, liked: {type: boolean}}
+    MessageInput:
+      type: object
+      required: [id, text]
+      properties: {id: {type: string}, text: {type: string}}
+    InboxEvent:
+      type: object
+      required: [revision, kind]
+      properties: {revision: {type: integer, format: int64}, kind: {type: string}}
+    Message:
+      type: object
+      required: [id, seq, text, mine, recalled, read, picture]
+      properties: {id: {type: string}, picture: {type: boolean}, seq: {type: integer, format: int64}, text: {type: string}, mine: {type: boolean}, recalled: {type: boolean}, read: {type: boolean}}
+    PlaylistInput:
+      type: object
+      required: [name, ids, version, public]
+      properties: &playlistFields
+        category: {type: string}
+        name: {type: string, maxLength: 120}
+        ids: &ids {type: array, items: {type: string}, maxItems: 100}
+        version: {type: integer, minimum: 0}
+        public: {type: boolean}
+    Playlist:
+      type: object
+      required: [id, name, ids, version, public, mine, liked]
+      properties:
+        <<: *playlistFields
+        id: {type: string}
+        mine: {type: boolean}
+        liked: {type: boolean}
+        label: {type: string}
+    MediaStart:
+      type: object
+      required: [kind, target]
+      properties: {kind: {type: string, enum: [playlist, video]}, target: {type: string}}
+    ListenInput:
+      type: object
+      required: [song, elapsedMs]
+      properties: {song: {type: string}, elapsedMs: {type: integer}}
+    Library:
+      type: object
+      required: [playlists, favorites, saved, artists, topArtists, recent, top, hot, rising, releases, todayMs, asOf]
+      properties:
+        playlists: {type: array, items: {$ref: '#/components/schemas/Playlist'}}
+        topArtists: {type: array, items: {$ref: '#/components/schemas/Option'}}
+        artists: {type: array, items: {$ref: '#/components/schemas/Option'}}
+        favorites: *ids
+        saved: *ids
+        recent: *ids
+        top: *ids
+        hot: *ids
+        rising: *ids
+        releases: *ids
+        todayMs: {type: integer, format: int64}
+        asOf: {type: string}
     Queue:
       type: object
       required: [version, ids, current, mode]

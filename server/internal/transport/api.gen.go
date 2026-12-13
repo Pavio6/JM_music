@@ -11,6 +11,41 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for MediaStartKind.
+const (
+	MediaStartKindPlaylist MediaStartKind = "playlist"
+	MediaStartKindVideo    MediaStartKind = "video"
+)
+
+// Defines values for OperationInputAction.
+const (
+	AddGenre        OperationInputAction = "addGenre"
+	AddRegion       OperationInputAction = "addRegion"
+	AddTag          OperationInputAction = "addTag"
+	BlockTerm       OperationInputAction = "blockTerm"
+	Disable         OperationInputAction = "disable"
+	Enable          OperationInputAction = "enable"
+	Hide            OperationInputAction = "hide"
+	HideVideo       OperationInputAction = "hideVideo"
+	MoveTrack       OperationInputAction = "moveTrack"
+	Publish         OperationInputAction = "publish"
+	Recover         OperationInputAction = "recover"
+	RemoveCategory  OperationInputAction = "removeCategory"
+	RemovePlacement OperationInputAction = "removePlacement"
+	RemoveTerm      OperationInputAction = "removeTerm"
+	Rename          OperationInputAction = "rename"
+	RenameAlbum     OperationInputAction = "renameAlbum"
+	RenameArtist    OperationInputAction = "renameArtist"
+	RenameListener  OperationInputAction = "renameListener"
+	Reply           OperationInputAction = "reply"
+	Restore         OperationInputAction = "restore"
+	Retire          OperationInputAction = "retire"
+	Retry           OperationInputAction = "retry"
+	Revoke          OperationInputAction = "revoke"
+	ShowVideo       OperationInputAction = "showVideo"
+	Unpublish       OperationInputAction = "unpublish"
+)
+
 // Defines values for QueueMode.
 const (
 	Sequence QueueMode = "sequence"
@@ -20,10 +55,51 @@ const (
 
 // Defines values for UploadRequestKind.
 const (
-	Audio  UploadRequestKind = "audio"
-	Cover  UploadRequestKind = "cover"
-	Lyrics UploadRequestKind = "lyrics"
+	UploadRequestKindAudio  UploadRequestKind = "audio"
+	UploadRequestKindCover  UploadRequestKind = "cover"
+	UploadRequestKindLyrics UploadRequestKind = "lyrics"
+	UploadRequestKindVideo  UploadRequestKind = "video"
 )
+
+// Defines values for ProfileLinksParamsSection.
+const (
+	Followers ProfileLinksParamsSection = "followers"
+	Following ProfileLinksParamsSection = "following"
+	Playlists ProfileLinksParamsSection = "playlists"
+)
+
+// Defines values for SearchParamsField.
+const (
+	Album  SearchParamsField = "album"
+	All    SearchParamsField = "all"
+	Artist SearchParamsField = "artist"
+	Track  SearchParamsField = "track"
+	Video  SearchParamsField = "video"
+)
+
+// Comment defines model for Comment.
+type Comment struct {
+	Author string `json:"author"`
+	Id     string `json:"id"`
+	Liked  bool   `json:"liked"`
+	Likes  int    `json:"likes"`
+	Parent string `json:"parent"`
+	Seq    int64  `json:"seq"`
+	Text   string `json:"text"`
+}
+
+// CommentInput defines model for CommentInput.
+type CommentInput struct {
+	Parent string `json:"parent"`
+	Text   string `json:"text"`
+}
+
+// Community defines model for Community.
+type Community struct {
+	Feedback []Feedback `json:"feedback"`
+	Me       Profile    `json:"me"`
+	People   []Profile  `json:"people"`
+}
 
 // Credentials defines model for Credentials.
 type Credentials struct {
@@ -33,11 +109,20 @@ type Credentials struct {
 
 // DraftInput defines model for DraftInput.
 type DraftInput struct {
-	AlbumId string  `json:"albumId"`
-	Audio   string  `json:"audio"`
-	Cover   string  `json:"cover"`
-	Lyrics  *string `json:"lyrics,omitempty"`
-	Name    string  `json:"name"`
+	AlbumId      string  `json:"albumId"`
+	Audio        string  `json:"audio"`
+	Cover        string  `json:"cover"`
+	Downloadable *bool   `json:"downloadable,omitempty"`
+	Lyrics       *string `json:"lyrics,omitempty"`
+	Name         string  `json:"name"`
+	Video        *string `json:"video,omitempty"`
+}
+
+// Feedback defines model for Feedback.
+type Feedback struct {
+	Id    string `json:"id"`
+	Reply string `json:"reply"`
+	Text  string `json:"text"`
 }
 
 // Grant defines model for Grant.
@@ -45,6 +130,60 @@ type Grant struct {
 	ExpiresIn int    `json:"expiresIn"`
 	Lyrics    string `json:"lyrics"`
 	Url       string `json:"url"`
+}
+
+// InboxEvent defines model for InboxEvent.
+type InboxEvent struct {
+	Kind     string `json:"kind"`
+	Revision int64  `json:"revision"`
+}
+
+// Library defines model for Library.
+type Library struct {
+	Artists    []Option   `json:"artists"`
+	AsOf       string     `json:"asOf"`
+	Favorites  []string   `json:"favorites"`
+	Hot        []string   `json:"hot"`
+	Playlists  []Playlist `json:"playlists"`
+	Recent     []string   `json:"recent"`
+	Releases   []string   `json:"releases"`
+	Rising     []string   `json:"rising"`
+	Saved      []string   `json:"saved"`
+	TodayMs    int64      `json:"todayMs"`
+	Top        []string   `json:"top"`
+	TopArtists []Option   `json:"topArtists"`
+}
+
+// ListenInput defines model for ListenInput.
+type ListenInput struct {
+	ElapsedMs int    `json:"elapsedMs"`
+	Song      string `json:"song"`
+}
+
+// MediaStart defines model for MediaStart.
+type MediaStart struct {
+	Kind   MediaStartKind `json:"kind"`
+	Target string         `json:"target"`
+}
+
+// MediaStartKind defines model for MediaStart.Kind.
+type MediaStartKind string
+
+// Message defines model for Message.
+type Message struct {
+	Id       string `json:"id"`
+	Mine     bool   `json:"mine"`
+	Picture  bool   `json:"picture"`
+	Read     bool   `json:"read"`
+	Recalled bool   `json:"recalled"`
+	Seq      int64  `json:"seq"`
+	Text     string `json:"text"`
+}
+
+// MessageInput defines model for MessageInput.
+type MessageInput struct {
+	Id   string `json:"id"`
+	Text string `json:"text"`
 }
 
 // Name defines model for Name.
@@ -58,10 +197,99 @@ type NewAlbum struct {
 	Name     string `json:"name"`
 }
 
+// OperationInput defines model for OperationInput.
+type OperationInput struct {
+	Action OperationInputAction `json:"action"`
+	Ids    []string             `json:"ids"`
+	Text   string               `json:"text"`
+}
+
+// OperationInputAction defines model for OperationInput.Action.
+type OperationInputAction string
+
+// OperationPage defines model for OperationPage.
+type OperationPage struct {
+	AsOf  string         `json:"asOf"`
+	Rows  []OperationRow `json:"rows"`
+	Total int            `json:"total"`
+}
+
+// OperationRow defines model for OperationRow.
+type OperationRow struct {
+	Detail string `json:"detail"`
+	Id     string `json:"id"`
+	Status string `json:"status"`
+	Title  string `json:"title"`
+}
+
 // Option defines model for Option.
 type Option struct {
 	Id   string `json:"id"`
 	Name string `json:"name"`
+}
+
+// PasswordChange defines model for PasswordChange.
+type PasswordChange struct {
+	Current  string `json:"current"`
+	Password string `json:"password"`
+}
+
+// Placement defines model for Placement.
+type Placement struct {
+	End      int64  `json:"end"`
+	Label    string `json:"label"`
+	Priority int    `json:"priority"`
+	Start    int64  `json:"start"`
+}
+
+// Playlist defines model for Playlist.
+type Playlist struct {
+	Category *string  `json:"category,omitempty"`
+	Id       string   `json:"id"`
+	Ids      []string `json:"ids"`
+	Label    *string  `json:"label,omitempty"`
+	Liked    bool     `json:"liked"`
+	Mine     bool     `json:"mine"`
+	Name     string   `json:"name"`
+	Public   bool     `json:"public"`
+	Version  int      `json:"version"`
+}
+
+// PlaylistInput defines model for PlaylistInput.
+type PlaylistInput struct {
+	Category *string  `json:"category,omitempty"`
+	Ids      []string `json:"ids"`
+	Name     string   `json:"name"`
+	Public   bool     `json:"public"`
+	Version  int      `json:"version"`
+}
+
+// Profile defines model for Profile.
+type Profile struct {
+	Alias         string `json:"alias"`
+	Avatar        bool   `json:"avatar"`
+	Bio           string `json:"bio"`
+	Follower      bool   `json:"follower"`
+	Following     bool   `json:"following"`
+	Id            string `json:"id"`
+	Inbox         bool   `json:"inbox"`
+	Online        bool   `json:"online"`
+	Public        bool   `json:"public"`
+	ShowFollowers bool   `json:"showFollowers"`
+	ShowFollowing bool   `json:"showFollowing"`
+	ShowPlaylists bool   `json:"showPlaylists"`
+	Unread        int    `json:"unread"`
+}
+
+// ProfileInput defines model for ProfileInput.
+type ProfileInput struct {
+	Alias         string `json:"alias"`
+	Bio           string `json:"bio"`
+	Inbox         bool   `json:"inbox"`
+	Public        bool   `json:"public"`
+	ShowFollowers bool   `json:"showFollowers"`
+	ShowFollowing bool   `json:"showFollowing"`
+	ShowPlaylists bool   `json:"showPlaylists"`
 }
 
 // Queue defines model for Queue.
@@ -75,27 +303,47 @@ type Queue struct {
 // QueueMode defines model for Queue.Mode.
 type QueueMode string
 
+// Registration defines model for Registration.
+type Registration struct {
+	Answer    string `json:"answer"`
+	Challenge string `json:"challenge"`
+	Name      string `json:"name"`
+	Password  string `json:"password"`
+}
+
 // Session defines model for Session.
 type Session struct {
-	Csrf string `json:"csrf"`
-	Name string `json:"name"`
-	Role string `json:"role"`
+	Csrf     string `json:"csrf"`
+	Name     string `json:"name"`
+	ReadOnly bool   `json:"readOnly"`
+	Role     string `json:"role"`
 }
 
 // Song defines model for Song.
 type Song struct {
-	Album      string `json:"album"`
-	Artist     string `json:"artist"`
-	Cover      string `json:"cover"`
-	DurationMs int    `json:"durationMs"`
-	Id         string `json:"id"`
-	Name       string `json:"name"`
-	Status     string `json:"status"`
+	Album          string `json:"album"`
+	AlbumId        string `json:"albumId"`
+	Artist         string `json:"artist"`
+	ArtistFollowed bool   `json:"artistFollowed"`
+	ArtistId       string `json:"artistId"`
+	Cover          string `json:"cover"`
+	Downloadable   bool   `json:"downloadable"`
+	DurationMs     int    `json:"durationMs"`
+	Id             string `json:"id"`
+	Liked          bool   `json:"liked"`
+	Name           string `json:"name"`
+	Status         string `json:"status"`
+	Video          bool   `json:"video"`
 }
 
 // Status defines model for Status.
 type Status struct {
 	Status string `json:"status"`
+}
+
+// TextInput defines model for TextInput.
+type TextInput struct {
+	Text string `json:"text"`
 }
 
 // Ticket defines model for Ticket.
@@ -125,13 +373,51 @@ type AlbumsParams struct {
 	Artist string `form:"artist" json:"artist"`
 }
 
+// OperationsParams defines parameters for Operations.
+type OperationsParams struct {
+	Section string `form:"section" json:"section"`
+	Page    int    `form:"page" json:"page"`
+}
+
+// InboxChangesParams defines parameters for InboxChanges.
+type InboxChangesParams struct {
+	After int64 `form:"after" json:"after"`
+}
+
+// CommentsParams defines parameters for Comments.
+type CommentsParams struct {
+	Before *int64 `form:"before,omitempty" json:"before,omitempty"`
+}
+
+// MessagesParams defines parameters for Messages.
+type MessagesParams struct {
+	Before *int64 `form:"before,omitempty" json:"before,omitempty"`
+}
+
+// DeletePlaylistParams defines parameters for DeletePlaylist.
+type DeletePlaylistParams struct {
+	Version int `form:"version" json:"version"`
+}
+
+// ProfileLinksParamsSection defines parameters for ProfileLinks.
+type ProfileLinksParamsSection string
+
 // SearchParams defines parameters for Search.
 type SearchParams struct {
-	Q *string `form:"q,omitempty" json:"q,omitempty"`
+	Q      *string            `form:"q,omitempty" json:"q,omitempty"`
+	Field  *SearchParamsField `form:"field,omitempty" json:"field,omitempty"`
+	Artist *string            `form:"artist,omitempty" json:"artist,omitempty"`
+	Album  *string            `form:"album,omitempty" json:"album,omitempty"`
 
 	// Ids Comma-separated queue IDs
 	Ids *string `form:"ids,omitempty" json:"ids,omitempty"`
 }
+
+// SearchParamsField defines parameters for Search.
+type SearchParamsField string
+
+// AdminActionJSONRequestBody defines body for AdminAction for application/json ContentType.
+type AdminActionJSONRequestBody = OperationInput
 
 // AddAlbumJSONRequestBody defines body for AddAlbum for application/json ContentType.
 type AddAlbumJSONRequestBody = NewAlbum
@@ -139,14 +425,47 @@ type AddAlbumJSONRequestBody = NewAlbum
 // AddArtistJSONRequestBody defines body for AddArtist for application/json ContentType.
 type AddArtistJSONRequestBody = Name
 
+// CurateJSONRequestBody defines body for Curate for application/json ContentType.
+type CurateJSONRequestBody = PlaylistInput
+
+// ScheduleJSONRequestBody defines body for Schedule for application/json ContentType.
+type ScheduleJSONRequestBody = Placement
+
 // AdminLoginJSONRequestBody defines body for AdminLogin for application/json ContentType.
 type AdminLoginJSONRequestBody = Credentials
 
 // DraftJSONRequestBody defines body for Draft for application/json ContentType.
 type DraftJSONRequestBody = DraftInput
 
+// CommentJSONRequestBody defines body for Comment for application/json ContentType.
+type CommentJSONRequestBody = CommentInput
+
+// SendMessageJSONRequestBody defines body for SendMessage for application/json ContentType.
+type SendMessageJSONRequestBody = MessageInput
+
+// SaveFeedbackJSONRequestBody defines body for SaveFeedback for application/json ContentType.
+type SaveFeedbackJSONRequestBody = TextInput
+
+// RecordListenJSONRequestBody defines body for RecordListen for application/json ContentType.
+type RecordListenJSONRequestBody = ListenInput
+
+// ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
+type ChangePasswordJSONRequestBody = PasswordChange
+
+// SavePlaylistJSONRequestBody defines body for SavePlaylist for application/json ContentType.
+type SavePlaylistJSONRequestBody = PlaylistInput
+
+// SaveProfileJSONRequestBody defines body for SaveProfile for application/json ContentType.
+type SaveProfileJSONRequestBody = ProfileInput
+
 // SaveQueueJSONRequestBody defines body for SaveQueue for application/json ContentType.
 type SaveQueueJSONRequestBody = Queue
+
+// StartMediaJSONRequestBody defines body for StartMedia for application/json ContentType.
+type StartMediaJSONRequestBody = MediaStart
+
+// RegisterJSONRequestBody defines body for Register for application/json ContentType.
+type RegisterJSONRequestBody = Registration
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = Credentials
@@ -156,6 +475,9 @@ type UploadJSONRequestBody = UploadRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+
+	// (POST /admin/actions)
+	AdminAction(c *gin.Context)
 
 	// (GET /admin/albums)
 	Albums(c *gin.Context, params AlbumsParams)
@@ -168,6 +490,18 @@ type ServerInterface interface {
 
 	// (POST /admin/artists)
 	AddArtist(c *gin.Context)
+
+	// (GET /admin/collections)
+	Collections(c *gin.Context)
+
+	// (PUT /admin/collections/{id})
+	Curate(c *gin.Context, id string)
+
+	// (GET /admin/operations)
+	Operations(c *gin.Context, params OperationsParams)
+
+	// (PUT /admin/placements/{id})
+	Schedule(c *gin.Context, id string)
 
 	// (POST /admin/sessions)
 	AdminLogin(c *gin.Context)
@@ -187,11 +521,110 @@ type ServerInterface interface {
 	// (GET /me)
 	Me(c *gin.Context)
 
+	// (PUT /me/avatar)
+	SetAvatar(c *gin.Context)
+
+	// (GET /me/avatars/{id})
+	Avatar(c *gin.Context, id string)
+
+	// (GET /me/changes)
+	InboxChanges(c *gin.Context, params InboxChangesParams)
+
+	// (GET /me/comments/{id})
+	Comments(c *gin.Context, id string, params CommentsParams)
+
+	// (POST /me/comments/{id})
+	Comment(c *gin.Context, id string)
+
+	// (GET /me/community)
+	Community(c *gin.Context)
+
+	// (DELETE /me/conversations/{id})
+	ClearConversation(c *gin.Context, id string)
+
+	// (GET /me/conversations/{id})
+	Messages(c *gin.Context, id string, params MessagesParams)
+
+	// (POST /me/conversations/{id})
+	SendMessage(c *gin.Context, id string)
+
+	// (PUT /me/conversations/{peer}/pictures/{id})
+	SendPicture(c *gin.Context, peer string, id string)
+
+	// (GET /me/events)
+	Events(c *gin.Context)
+
+	// (DELETE /me/favorites/{kind}/{id})
+	Unfavorite(c *gin.Context, kind string, id string)
+
+	// (PUT /me/favorites/{kind}/{id})
+	Favorite(c *gin.Context, kind string, id string)
+
+	// (DELETE /me/feedback/{id})
+	DeleteFeedback(c *gin.Context, id string)
+
+	// (PUT /me/feedback/{id})
+	SaveFeedback(c *gin.Context, id string)
+
+	// (DELETE /me/follows/{id})
+	Unfollow(c *gin.Context, id string)
+
+	// (PUT /me/follows/{id})
+	Follow(c *gin.Context, id string)
+
+	// (GET /me/library)
+	Library(c *gin.Context)
+
+	// (DELETE /me/likes/{id})
+	UnlikeComment(c *gin.Context, id string)
+
+	// (PUT /me/likes/{id})
+	LikeComment(c *gin.Context, id string)
+
+	// (PUT /me/listens/{id})
+	RecordListen(c *gin.Context, id string)
+
+	// (DELETE /me/messages/{id})
+	RecallMessage(c *gin.Context, id string)
+
+	// (PUT /me/messages/{id})
+	ReadMessage(c *gin.Context, id string)
+
+	// (PUT /me/password)
+	ChangePassword(c *gin.Context)
+
+	// (GET /me/pictures/{id})
+	Picture(c *gin.Context, id string)
+
+	// (GET /me/placements)
+	Placements(c *gin.Context)
+
+	// (DELETE /me/playlists/{id})
+	DeletePlaylist(c *gin.Context, id string, params DeletePlaylistParams)
+
+	// (PUT /me/playlists/{id})
+	SavePlaylist(c *gin.Context, id string)
+
+	// (PUT /me/profile)
+	SaveProfile(c *gin.Context)
+
+	// (GET /me/profiles/{id}/{section})
+	ProfileLinks(c *gin.Context, id string, section ProfileLinksParamsSection)
+
 	// (GET /me/queue)
 	Queue(c *gin.Context)
 
 	// (PUT /me/queue)
 	SaveQueue(c *gin.Context)
+
+	// (PUT /me/starts/{id})
+	StartMedia(c *gin.Context, id string)
+
+	// (POST /registration-challenges)
+	Challenge(c *gin.Context)
+
+	// (POST /registrations)
+	Register(c *gin.Context)
 
 	// (GET /search)
 	Search(c *gin.Context, params SearchParams)
@@ -199,8 +632,14 @@ type ServerInterface interface {
 	// (POST /sessions)
 	Login(c *gin.Context)
 
+	// (POST /songs/{id}/download-grants)
+	Download(c *gin.Context, id string)
+
 	// (POST /songs/{id}/playback-grants)
 	Grant(c *gin.Context, id string)
+
+	// (POST /songs/{id}/video-grants)
+	Video(c *gin.Context, id string)
 
 	// (POST /uploads)
 	Upload(c *gin.Context)
@@ -220,6 +659,19 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(c *gin.Context)
+
+// AdminAction operation middleware
+func (siw *ServerInterfaceWrapper) AdminAction(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminAction(c)
+}
 
 // Albums operation middleware
 func (siw *ServerInterfaceWrapper) Albums(c *gin.Context) {
@@ -291,6 +743,115 @@ func (siw *ServerInterfaceWrapper) AddArtist(c *gin.Context) {
 	}
 
 	siw.Handler.AddArtist(c)
+}
+
+// Collections operation middleware
+func (siw *ServerInterfaceWrapper) Collections(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Collections(c)
+}
+
+// Curate operation middleware
+func (siw *ServerInterfaceWrapper) Curate(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Curate(c, id)
+}
+
+// Operations operation middleware
+func (siw *ServerInterfaceWrapper) Operations(c *gin.Context) {
+
+	var err error
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params OperationsParams
+
+	// ------------- Required query parameter "section" -------------
+
+	if paramValue := c.Query("section"); paramValue != "" {
+
+	} else {
+		siw.ErrorHandler(c, fmt.Errorf("Query argument section is required, but not found"), http.StatusBadRequest)
+		return
+	}
+
+	err = runtime.BindQueryParameter("form", true, true, "section", c.Request.URL.Query(), &params.Section)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter section: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Required query parameter "page" -------------
+
+	if paramValue := c.Query("page"); paramValue != "" {
+
+	} else {
+		siw.ErrorHandler(c, fmt.Errorf("Query argument page is required, but not found"), http.StatusBadRequest)
+		return
+	}
+
+	err = runtime.BindQueryParameter("form", true, true, "page", c.Request.URL.Query(), &params.Page)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter page: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Operations(c, params)
+}
+
+// Schedule operation middleware
+func (siw *ServerInterfaceWrapper) Schedule(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Schedule(c, id)
 }
 
 // AdminLogin operation middleware
@@ -382,6 +943,734 @@ func (siw *ServerInterfaceWrapper) Me(c *gin.Context) {
 	siw.Handler.Me(c)
 }
 
+// SetAvatar operation middleware
+func (siw *ServerInterfaceWrapper) SetAvatar(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SetAvatar(c)
+}
+
+// Avatar operation middleware
+func (siw *ServerInterfaceWrapper) Avatar(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Avatar(c, id)
+}
+
+// InboxChanges operation middleware
+func (siw *ServerInterfaceWrapper) InboxChanges(c *gin.Context) {
+
+	var err error
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params InboxChangesParams
+
+	// ------------- Required query parameter "after" -------------
+
+	if paramValue := c.Query("after"); paramValue != "" {
+
+	} else {
+		siw.ErrorHandler(c, fmt.Errorf("Query argument after is required, but not found"), http.StatusBadRequest)
+		return
+	}
+
+	err = runtime.BindQueryParameter("form", true, true, "after", c.Request.URL.Query(), &params.After)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter after: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.InboxChanges(c, params)
+}
+
+// Comments operation middleware
+func (siw *ServerInterfaceWrapper) Comments(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CommentsParams
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "before", c.Request.URL.Query(), &params.Before)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter before: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Comments(c, id, params)
+}
+
+// Comment operation middleware
+func (siw *ServerInterfaceWrapper) Comment(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Comment(c, id)
+}
+
+// Community operation middleware
+func (siw *ServerInterfaceWrapper) Community(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Community(c)
+}
+
+// ClearConversation operation middleware
+func (siw *ServerInterfaceWrapper) ClearConversation(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ClearConversation(c, id)
+}
+
+// Messages operation middleware
+func (siw *ServerInterfaceWrapper) Messages(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params MessagesParams
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "before", c.Request.URL.Query(), &params.Before)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter before: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Messages(c, id, params)
+}
+
+// SendMessage operation middleware
+func (siw *ServerInterfaceWrapper) SendMessage(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SendMessage(c, id)
+}
+
+// SendPicture operation middleware
+func (siw *ServerInterfaceWrapper) SendPicture(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "peer" -------------
+	var peer string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "peer", c.Param("peer"), &peer, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter peer: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SendPicture(c, peer, id)
+}
+
+// Events operation middleware
+func (siw *ServerInterfaceWrapper) Events(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Events(c)
+}
+
+// Unfavorite operation middleware
+func (siw *ServerInterfaceWrapper) Unfavorite(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "kind" -------------
+	var kind string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", c.Param("kind"), &kind, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter kind: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Unfavorite(c, kind, id)
+}
+
+// Favorite operation middleware
+func (siw *ServerInterfaceWrapper) Favorite(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "kind" -------------
+	var kind string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", c.Param("kind"), &kind, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter kind: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Favorite(c, kind, id)
+}
+
+// DeleteFeedback operation middleware
+func (siw *ServerInterfaceWrapper) DeleteFeedback(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeleteFeedback(c, id)
+}
+
+// SaveFeedback operation middleware
+func (siw *ServerInterfaceWrapper) SaveFeedback(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SaveFeedback(c, id)
+}
+
+// Unfollow operation middleware
+func (siw *ServerInterfaceWrapper) Unfollow(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Unfollow(c, id)
+}
+
+// Follow operation middleware
+func (siw *ServerInterfaceWrapper) Follow(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Follow(c, id)
+}
+
+// Library operation middleware
+func (siw *ServerInterfaceWrapper) Library(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Library(c)
+}
+
+// UnlikeComment operation middleware
+func (siw *ServerInterfaceWrapper) UnlikeComment(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UnlikeComment(c, id)
+}
+
+// LikeComment operation middleware
+func (siw *ServerInterfaceWrapper) LikeComment(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.LikeComment(c, id)
+}
+
+// RecordListen operation middleware
+func (siw *ServerInterfaceWrapper) RecordListen(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.RecordListen(c, id)
+}
+
+// RecallMessage operation middleware
+func (siw *ServerInterfaceWrapper) RecallMessage(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.RecallMessage(c, id)
+}
+
+// ReadMessage operation middleware
+func (siw *ServerInterfaceWrapper) ReadMessage(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ReadMessage(c, id)
+}
+
+// ChangePassword operation middleware
+func (siw *ServerInterfaceWrapper) ChangePassword(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ChangePassword(c)
+}
+
+// Picture operation middleware
+func (siw *ServerInterfaceWrapper) Picture(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Picture(c, id)
+}
+
+// Placements operation middleware
+func (siw *ServerInterfaceWrapper) Placements(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Placements(c)
+}
+
+// DeletePlaylist operation middleware
+func (siw *ServerInterfaceWrapper) DeletePlaylist(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeletePlaylistParams
+
+	// ------------- Required query parameter "version" -------------
+
+	if paramValue := c.Query("version"); paramValue != "" {
+
+	} else {
+		siw.ErrorHandler(c, fmt.Errorf("Query argument version is required, but not found"), http.StatusBadRequest)
+		return
+	}
+
+	err = runtime.BindQueryParameter("form", true, true, "version", c.Request.URL.Query(), &params.Version)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter version: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeletePlaylist(c, id, params)
+}
+
+// SavePlaylist operation middleware
+func (siw *ServerInterfaceWrapper) SavePlaylist(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SavePlaylist(c, id)
+}
+
+// SaveProfile operation middleware
+func (siw *ServerInterfaceWrapper) SaveProfile(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SaveProfile(c)
+}
+
+// ProfileLinks operation middleware
+func (siw *ServerInterfaceWrapper) ProfileLinks(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "section" -------------
+	var section ProfileLinksParamsSection
+
+	err = runtime.BindStyledParameterWithOptions("simple", "section", c.Param("section"), &section, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter section: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ProfileLinks(c, id, section)
+}
+
 // Queue operation middleware
 func (siw *ServerInterfaceWrapper) Queue(c *gin.Context) {
 
@@ -408,6 +1697,56 @@ func (siw *ServerInterfaceWrapper) SaveQueue(c *gin.Context) {
 	siw.Handler.SaveQueue(c)
 }
 
+// StartMedia operation middleware
+func (siw *ServerInterfaceWrapper) StartMedia(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.StartMedia(c, id)
+}
+
+// Challenge operation middleware
+func (siw *ServerInterfaceWrapper) Challenge(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Challenge(c)
+}
+
+// Register operation middleware
+func (siw *ServerInterfaceWrapper) Register(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Register(c)
+}
+
 // Search operation middleware
 func (siw *ServerInterfaceWrapper) Search(c *gin.Context) {
 
@@ -421,6 +1760,30 @@ func (siw *ServerInterfaceWrapper) Search(c *gin.Context) {
 	err = runtime.BindQueryParameter("form", true, false, "q", c.Request.URL.Query(), &params.Q)
 	if err != nil {
 		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter q: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "field" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "field", c.Request.URL.Query(), &params.Field)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter field: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "artist" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "artist", c.Request.URL.Query(), &params.Artist)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter artist: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "album" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "album", c.Request.URL.Query(), &params.Album)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter album: %w", err), http.StatusBadRequest)
 		return
 	}
 
@@ -455,6 +1818,30 @@ func (siw *ServerInterfaceWrapper) Login(c *gin.Context) {
 	siw.Handler.Login(c)
 }
 
+// Download operation middleware
+func (siw *ServerInterfaceWrapper) Download(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Download(c, id)
+}
+
 // Grant operation middleware
 func (siw *ServerInterfaceWrapper) Grant(c *gin.Context) {
 
@@ -477,6 +1864,30 @@ func (siw *ServerInterfaceWrapper) Grant(c *gin.Context) {
 	}
 
 	siw.Handler.Grant(c, id)
+}
+
+// Video operation middleware
+func (siw *ServerInterfaceWrapper) Video(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Video(c, id)
 }
 
 // Upload operation middleware
@@ -567,21 +1978,61 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 		ErrorHandler:       errorHandler,
 	}
 
+	router.POST(options.BaseURL+"/admin/actions", wrapper.AdminAction)
 	router.GET(options.BaseURL+"/admin/albums", wrapper.Albums)
 	router.POST(options.BaseURL+"/admin/albums", wrapper.AddAlbum)
 	router.GET(options.BaseURL+"/admin/artists", wrapper.Artists)
 	router.POST(options.BaseURL+"/admin/artists", wrapper.AddArtist)
+	router.GET(options.BaseURL+"/admin/collections", wrapper.Collections)
+	router.PUT(options.BaseURL+"/admin/collections/:id", wrapper.Curate)
+	router.GET(options.BaseURL+"/admin/operations", wrapper.Operations)
+	router.PUT(options.BaseURL+"/admin/placements/:id", wrapper.Schedule)
 	router.POST(options.BaseURL+"/admin/sessions", wrapper.AdminLogin)
 	router.GET(options.BaseURL+"/admin/songs", wrapper.Studio)
 	router.POST(options.BaseURL+"/admin/songs", wrapper.Draft)
 	router.POST(options.BaseURL+"/admin/songs/:id/publish", wrapper.Publish)
 	router.DELETE(options.BaseURL+"/me", wrapper.Logout)
 	router.GET(options.BaseURL+"/me", wrapper.Me)
+	router.PUT(options.BaseURL+"/me/avatar", wrapper.SetAvatar)
+	router.GET(options.BaseURL+"/me/avatars/:id", wrapper.Avatar)
+	router.GET(options.BaseURL+"/me/changes", wrapper.InboxChanges)
+	router.GET(options.BaseURL+"/me/comments/:id", wrapper.Comments)
+	router.POST(options.BaseURL+"/me/comments/:id", wrapper.Comment)
+	router.GET(options.BaseURL+"/me/community", wrapper.Community)
+	router.DELETE(options.BaseURL+"/me/conversations/:id", wrapper.ClearConversation)
+	router.GET(options.BaseURL+"/me/conversations/:id", wrapper.Messages)
+	router.POST(options.BaseURL+"/me/conversations/:id", wrapper.SendMessage)
+	router.PUT(options.BaseURL+"/me/conversations/:peer/pictures/:id", wrapper.SendPicture)
+	router.GET(options.BaseURL+"/me/events", wrapper.Events)
+	router.DELETE(options.BaseURL+"/me/favorites/:kind/:id", wrapper.Unfavorite)
+	router.PUT(options.BaseURL+"/me/favorites/:kind/:id", wrapper.Favorite)
+	router.DELETE(options.BaseURL+"/me/feedback/:id", wrapper.DeleteFeedback)
+	router.PUT(options.BaseURL+"/me/feedback/:id", wrapper.SaveFeedback)
+	router.DELETE(options.BaseURL+"/me/follows/:id", wrapper.Unfollow)
+	router.PUT(options.BaseURL+"/me/follows/:id", wrapper.Follow)
+	router.GET(options.BaseURL+"/me/library", wrapper.Library)
+	router.DELETE(options.BaseURL+"/me/likes/:id", wrapper.UnlikeComment)
+	router.PUT(options.BaseURL+"/me/likes/:id", wrapper.LikeComment)
+	router.PUT(options.BaseURL+"/me/listens/:id", wrapper.RecordListen)
+	router.DELETE(options.BaseURL+"/me/messages/:id", wrapper.RecallMessage)
+	router.PUT(options.BaseURL+"/me/messages/:id", wrapper.ReadMessage)
+	router.PUT(options.BaseURL+"/me/password", wrapper.ChangePassword)
+	router.GET(options.BaseURL+"/me/pictures/:id", wrapper.Picture)
+	router.GET(options.BaseURL+"/me/placements", wrapper.Placements)
+	router.DELETE(options.BaseURL+"/me/playlists/:id", wrapper.DeletePlaylist)
+	router.PUT(options.BaseURL+"/me/playlists/:id", wrapper.SavePlaylist)
+	router.PUT(options.BaseURL+"/me/profile", wrapper.SaveProfile)
+	router.GET(options.BaseURL+"/me/profiles/:id/:section", wrapper.ProfileLinks)
 	router.GET(options.BaseURL+"/me/queue", wrapper.Queue)
 	router.PUT(options.BaseURL+"/me/queue", wrapper.SaveQueue)
+	router.PUT(options.BaseURL+"/me/starts/:id", wrapper.StartMedia)
+	router.POST(options.BaseURL+"/registration-challenges", wrapper.Challenge)
+	router.POST(options.BaseURL+"/registrations", wrapper.Register)
 	router.GET(options.BaseURL+"/search", wrapper.Search)
 	router.POST(options.BaseURL+"/sessions", wrapper.Login)
+	router.POST(options.BaseURL+"/songs/:id/download-grants", wrapper.Download)
 	router.POST(options.BaseURL+"/songs/:id/playback-grants", wrapper.Grant)
+	router.POST(options.BaseURL+"/songs/:id/video-grants", wrapper.Video)
 	router.POST(options.BaseURL+"/uploads", wrapper.Upload)
 	router.GET(options.BaseURL+"/uploads/:id", wrapper.UploadStatus)
 	router.POST(options.BaseURL+"/uploads/:id/complete", wrapper.Complete)
