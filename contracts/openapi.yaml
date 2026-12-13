@@ -87,6 +87,75 @@ paths:
       responses:
         '200': {description: Short-lived playback URL, content: {application/json: {schema: {$ref: '#/components/schemas/Grant'}}}}
         default: {$ref: '#/components/responses/Error'}
+  /me/community:
+    get:
+      operationId: Community
+      responses:
+        '200': {description: My settings and visible contacts, content: {application/json: {schema: {$ref: '#/components/schemas/Community'}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /me/profile:
+    put:
+      operationId: SaveProfile
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ProfileInput'}}}
+      responses: *empty
+  /me/follows/{id}:
+    parameters: *id
+    put: {operationId: Follow, responses: *empty}
+    delete: {operationId: Unfollow, responses: *empty}
+  /me/feedback/{id}:
+    parameters: *id
+    put:
+      operationId: SaveFeedback
+      requestBody: &textInput
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TextInput'}}}
+      responses: *empty
+    delete: {operationId: DeleteFeedback, responses: *empty}
+  /me/comments/{id}:
+    parameters: *id
+    get:
+      operationId: Comments
+      parameters: &before [{name: before, in: query, schema: {type: integer, format: int64}}]
+      responses:
+        '200': {description: Visible song comments, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Comment'}}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: Comment
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/CommentInput'}}}
+      responses: *empty
+  /me/likes/{id}:
+    parameters: *id
+    put: {operationId: LikeComment, responses: *empty}
+    delete: {operationId: UnlikeComment, responses: *empty}
+  /me/conversations/{id}:
+    parameters: *id
+    get:
+      operationId: Messages
+      parameters: *before
+      responses:
+        '200': {description: My conversation with this contact, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Message'}}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete: {operationId: ClearConversation, responses: *empty}
+    post:
+      operationId: SendMessage
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MessageInput'}}}
+      responses: *empty
+  /me/messages/{id}:
+    parameters: *id
+    delete: {operationId: RecallMessage, responses: *empty}
+    put: {operationId: ReadMessage, responses: *empty}
+  /me/events:
+    get:
+      operationId: Events
+      responses:
+        '101': {description: Authenticated WebSocket invalidation stream}
+        default: {$ref: '#/components/responses/Error'}
   /me/library:
     get:
       operationId: Library
@@ -177,6 +246,54 @@ components:
       type: object
       required: [url, lyrics, expiresIn]
       properties: {url: {type: string}, lyrics: {type: string}, expiresIn: {type: integer}}
+    TextInput:
+      type: object
+      required: [text]
+      properties: {text: {type: string, maxLength: 1000}}
+    ProfileInput:
+      type: object
+      required: [alias, bio, public, inbox]
+      properties: &profileFields
+        alias: {type: string, maxLength: 60}
+        bio: {type: string, maxLength: 240}
+        public: {type: boolean}
+        inbox: {type: boolean}
+    Profile:
+      type: object
+      required: [id, alias, bio, public, inbox, following, follower, unread]
+      properties:
+        <<: *profileFields
+        id: {type: string}
+        following: {type: boolean}
+        follower: {type: boolean}
+        unread: {type: integer}
+    Feedback:
+      type: object
+      required: [id, text, reply]
+      properties: {id: {type: string}, text: {type: string}, reply: {type: string}}
+    Community:
+      type: object
+      required: [me, people, feedback]
+      properties:
+        me: {$ref: '#/components/schemas/Profile'}
+        people: {type: array, items: {$ref: '#/components/schemas/Profile'}}
+        feedback: {type: array, items: {$ref: '#/components/schemas/Feedback'}}
+    CommentInput:
+      type: object
+      required: [text, parent]
+      properties: {text: {type: string}, parent: {type: string}}
+    Comment:
+      type: object
+      required: [id, seq, text, parent, author, likes, liked]
+      properties: {id: {type: string}, seq: {type: integer, format: int64}, text: {type: string}, parent: {type: string}, author: {type: string}, likes: {type: integer}, liked: {type: boolean}}
+    MessageInput:
+      type: object
+      required: [id, text]
+      properties: {id: {type: string}, text: {type: string}}
+    Message:
+      type: object
+      required: [id, seq, text, mine, recalled, read]
+      properties: {id: {type: string}, seq: {type: integer, format: int64}, text: {type: string}, mine: {type: boolean}, recalled: {type: boolean}, read: {type: boolean}}
     PlaylistInput:
       type: object
       required: [name, ids, version, public]

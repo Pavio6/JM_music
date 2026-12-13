@@ -1,0 +1,82 @@
+import { test, expect, type Page } from "@playwright/test";
+
+async function login(page: Page, account: string) {
+  await page.goto("http://127.0.0.1:5173/community");
+  await page.getByLabel("Account").fill(account);
+  await page
+    .getByLabel("Password")
+    .fill(process.env[account.toUpperCase() + "_PASSWORD"]!);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("status")).toHaveText("Connected");
+}
+async function configure(page: Page, alias: string, open: boolean) {
+  await page.getByRole("button", { name: "Profile", exact: true }).click();
+  await page.getByLabel("Display name").fill(alias);
+  await page.getByLabel("Public profile").setChecked(open);
+  if (open) await page.getByLabel("Allow direct messages").check();
+  const saved = page.waitForResponse(
+    (r) => r.url().endsWith("/me/profile") && r.status() === 204,
+  );
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await saved;
+}
+
+test("two listeners reconnect, recall and clear only their side", async ({
+  page,
+  browser,
+}) => {
+  const other = await browser.newPage();
+  const a = "North" + Date.now();
+  const b = "South" + Date.now();
+  await login(page, "listener");
+  await login(other, "second");
+  try {
+    await configure(page, a, true);
+    await configure(other, b, true);
+    for (const [site, alias] of [
+      [page, b],
+      [other, a],
+    ] as const) {
+      await site.reload();
+      await expect(site.getByRole("status")).toHaveText("Connected");
+      await site.getByRole("button", { name: /^Messages/ }).click();
+      await site.getByRole("button", { name: new RegExp(alias) }).click();
+    }
+    const send = async (text: string) => {
+      await page.getByLabel("Message", { exact: true }).fill(text);
+      await page.getByRole("button", { name: "Send", exact: true }).click();
+      await expect(page.getByText(text, { exact: true })).toBeVisible();
+    };
+    await send(a + " live");
+    await expect(other.getByText(a + " live", { exact: true })).toBeVisible();
+    await other.goto("about:blank");
+    await page
+      .getByText(a + " live", { exact: true })
+      .locator("..")
+      .getByRole("button", { name: "Recall" })
+      .click();
+    await expect(page.getByText(a + " live", { exact: true })).toHaveCount(0);
+    await send(a + " offline");
+    await other.goto("http://127.0.0.1:5173/community");
+    await other.getByRole("button", { name: /^Messages/ }).click();
+    await other.getByRole("button", { name: new RegExp(a) }).click();
+    await expect(
+      other.getByText(a + " offline", { exact: true }),
+    ).toBeVisible();
+    await expect(other.getByText(a + " live", { exact: true })).toHaveCount(0);
+    await other.getByRole("button", { name: "Mark read" }).click();
+    await expect(
+      page.getByText(a + " offline", { exact: true }).locator(".."),
+    ).toContainText("Read");
+    other.once("dialog", (d) => d.accept());
+    await other.getByRole("button", { name: "Clear history" }).click();
+    await expect(other.getByText("No messages")).toBeVisible();
+    await expect(page.getByText(a + " offline", { exact: true })).toBeVisible();
+  } finally {
+    for (const site of [page, other]) {
+      await site.goto("http://127.0.0.1:5173/community");
+      await configure(site, "", false);
+    }
+    await other.close();
+  }
+});

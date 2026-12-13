@@ -11,6 +11,7 @@ import {
   Disc3,
   ListMusic,
   Library,
+  Users,
   ListPlus,
   Trash2,
   Pause,
@@ -26,6 +27,7 @@ import {
 } from "lucide-react";
 import { api, unwrap, grant, type Queue, type Song } from "@jm/api-client";
 import { Access, Brand, time, Tools } from "@jm/ui";
+import { Community } from "./Community";
 import { LibraryPanel, Like, useLibrary, useListening } from "./Library";
 import { Lyrics } from "./Lyrics";
 import { advance, type Step } from "./playback";
@@ -337,7 +339,7 @@ function Listen({ logout }: { logout: () => void }) {
       <aside>
         <Brand />
         <nav>
-          <NavLink to="/" end>
+          <NavLink to="/" aria-label={t("Discover")} end>
             <Compass />
             {t("Discover")}
           </NavLink>
@@ -345,7 +347,11 @@ function Listen({ logout }: { logout: () => void }) {
             <Library />
             {t("Library")}
           </NavLink>
-          <NavLink to="/queue">
+          <NavLink to="/community" aria-label={t("Community")}>
+            <Users />
+            {t("Community")}
+          </NavLink>
+          <NavLink to="/queue" aria-label={t("Queue")}>
             <ListMusic />
             {t("Queue")}
             <small>{queue?.ids.length}</small>
@@ -402,7 +408,14 @@ function Listen({ logout }: { logout: () => void }) {
             <button onClick={personal.refresh}>{t("Refresh")}</button>
           </p>
         )}
-        {shelf ? (
+        {loc.pathname === "/community" ? (
+          <Community
+            tracks={
+              current && !recent.has(current.id) ? [current, ...tracks] : tracks
+            }
+            current={current}
+          />
+        ) : shelf ? (
           <LibraryPanel
             library={personal}
             play={select}
