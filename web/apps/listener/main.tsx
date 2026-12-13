@@ -1,0 +1,485 @@
+import { useEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { BrowserRouter, NavLink, useLocation, useNavigate } from "react-router";
+import { useTranslation } from "react-i18next";
+import { useQuery } from "@tanstack/react-query";
+import * as Dialog from "@radix-ui/react-dialog";
+import {
+  ArrowUpRight,
+  AudioLines,
+  Compass,
+  Disc3,
+  ListMusic,
+  Pause,
+  Play,
+  Search,
+  SkipBack,
+  SkipForward,
+  Volume2,
+  X,
+} from "lucide-react";
+import { api, unwrap, grant, type Queue, type Song } from "@jm/api-client";
+import { Access, Brand, time, Tools } from "@jm/ui";
+import "./listener.css";
+
+function Progress({ audio }: { audio: HTMLAudioElement }) {
+  const [position, setPosition] = useState(0);
+  useEffect(() => {
+    const tick = () => setPosition(audio.currentTime);
+    audio.addEventListener("timeupdate", tick);
+    return () => audio.removeEventListener("timeupdate", tick);
+  }, [audio]);
+  return (
+    <div className="progress">
+      <small>{time(position)}</small>
+      <input
+        aria-label="Seek"
+        type="range"
+        min={0}
+        max={audio.duration || 1}
+        value={position}
+        step="0.1"
+        onChange={(e) => {
+          audio.currentTime = e.target.valueAsNumber;
+        }}
+      />
+      <small>{time(audio.duration)}</small>
+    </div>
+  );
+}
+
+function Listen({ logout }: { logout: () => void }) {
+  const { t } = useTranslation();
+  const loc = useLocation();
+  const navigate = useNavigate();
+  const queued = loc.pathname === "/queue";
+  const collection = loc.pathname === "/playlists/latest";
+  const query = new URLSearchParams(loc.search).get("q") || "";
+  const [audio] = useState(() => new Audio());
+  const [playing, setPlaying] = useState(false);
+  const [message, setMessage] = useState("");
+  const [lyrics, setLyrics] = useState("");
+  const [saved, setSaved] = useState<Queue>();
+  const [pending, setPending] = useState(false);
+  const version = useRef(0);
+  const [lifetime] = useState(() => new AbortController());
+  const source = useRef("");
+  const expires = useRef(0);
+  const search = useRef<HTMLInputElement>(null);
+  const library = useQuery({
+    queryKey: ["catalog"],
+    queryFn: () => unwrap(api.GET("/search")),
+  });
+  const results = useQuery({
+    queryKey: ["search", query],
+    enabled: !!query,
+    queryFn: ({ signal }) =>
+      unwrap(api.GET("/search", { params: { query: { q: query } }, signal })),
+  });
+  const initial = useQuery({
+    queryKey: ["queue"],
+    refetchOnWindowFocus: false,
+    queryFn: () => unwrap(api.GET("/me/queue")),
+  });
+  const queue = saved ?? initial.data;
+  const tracks = library.data ?? [];
+  // A restored queue may include songs outside the latest hundred releases.
+  const recent = new Set(tracks.map((s) => s.id));
+  const missing = queue?.ids.filter((id) => !recent.has(id)).join(",") ?? "";
+  const restored = useQuery({
+    queryKey: ["queue-tracks", missing],
+    enabled: !!missing && library.isSuccess,
+    queryFn: () =>
+      unwrap(api.GET("/search", { params: { query: { ids: missing } } })),
+  });
+  const byID = new Map(
+    [...tracks, ...(results.data ?? []), ...(restored.data ?? [])].map((s) => [
+      s.id,
+      s,
+    ]),
+  );
+  const list = queued
+    ? (queue?.ids
+        .map((id) => byID.get(id))
+        .filter((song): song is Song => !!song) ?? [])
+    : query
+      ? (results.data ?? [])
+      : tracks;
+  const current = queue ? byID.get(queue.ids[queue.current]) : undefined;
+  useEffect(() => {
+    const started = () => setPlaying(true);
+    const stopped = () => setPlaying(false);
+    function focus(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key === "k") {
+        e.preventDefault();
+        search.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", focus);
+    audio.addEventListener("playing", started);
+    audio.addEventListener("pause", stopped);
+    audio.preload = "metadata";
+    return () => {
+      lifetime.abort();
+      window.removeEventListener("keydown", focus);
+      audio.removeEventListener("playing", started);
+      audio.removeEventListener("pause", stopped);
+      audio.onerror = null;
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+    };
+  }, [audio, lifetime]);
+  async function play(id: string, resumeAt = 0, renewed = false) {
+    const request = ++version.current;
+    setMessage("");
+    audio.pause();
+    setLyrics("");
+    try {
+      const res = await grant(id);
+      // A previous selection can finish signing after the user has skipped ahead.
+      if (lifetime.signal.aborted || request !== version.current) return;
+      source.current = id;
+      expires.current = Date.now() + res.expiresIn * 1000;
+      // A seek can issue a new Range request after the original grant expired.
+      audio.onerror = () => {
+        if (lifetime.signal.aborted || request !== version.current) return;
+        if (!renewed && Date.now() >= expires.current) {
+          void play(id, audio.currentTime, true);
+        } else setMessage("Playback failed. Try again.");
+      };
+      audio.src = res.url;
+      if (resumeAt > 0) audio.currentTime = resumeAt;
+      if (res.lyrics)
+        void fetch(res.lyrics)
+          .then((r) => (r.ok ? r.text() : ""))
+          .then((text) => {
+            if (version.current === request) setLyrics(text);
+          })
+          .catch(() => {});
+      await audio.play();
+    } catch {
+      if (request === version.current)
+        setMessage("Playback failed. Try again.");
+    }
+  }
+  async function select(items: Song[], index: number) {
+    if (!queue || pending || !items[index]) return;
+    setPending(true);
+    setMessage("");
+    try {
+      const next = await unwrap(
+        api.PUT("/me/queue", {
+          body: { ...queue, ids: items.map((s) => s.id), current: index },
+        }),
+      );
+      if (lifetime.signal.aborted) return;
+      setSaved(next);
+      void play(items[index].id);
+    } catch {
+      setMessage("Queue changed. Reload to sync.");
+    } finally {
+      setPending(false);
+    }
+  }
+  function step(direction: number) {
+    if (!queue || !queue.ids.length) return;
+    const entries = queue.ids
+      .map((id) => byID.get(id))
+      .filter((s): s is Song => !!s);
+    void select(
+      entries,
+      (queue.current + direction + entries.length) % entries.length,
+    );
+  }
+  useEffect(() => {
+    audio.onended = () => step(1);
+    return () => {
+      audio.onended = null;
+    };
+  });
+  function toggle() {
+    if (!current) return;
+    if (!audio.paused) audio.pause();
+    else if (source.current !== current.id) void play(current.id);
+    else if (Date.now() >= expires.current || audio.error)
+      void play(current.id, audio.currentTime, true);
+    else
+      void audio.play().catch(() => setMessage("Playback failed. Try again."));
+  }
+  const controls = (
+    <div className="controls">
+      <button
+        disabled={!current || pending}
+        aria-label={t("Previous")}
+        onClick={() => step(-1)}
+      >
+        <SkipBack />
+      </button>
+      <button
+        className="primary"
+        aria-label={t(playing ? "Pause" : "Play")}
+        disabled={!current}
+        onClick={toggle}
+      >
+        {playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
+      </button>
+      <button
+        disabled={!current || pending}
+        aria-label={t("Next")}
+        onClick={() => step(1)}
+      >
+        <SkipForward />
+      </button>
+    </div>
+  );
+  const featured = list[0];
+  const empty = queued
+    ? "Your queue is empty"
+    : query
+      ? "No matches"
+      : "No releases yet";
+  return (
+    <div className="shell">
+      <aside>
+        <Brand />
+        <nav>
+          <NavLink to="/" end>
+            <Compass />
+            {t("Discover")}
+          </NavLink>
+          <NavLink to="/queue">
+            <ListMusic />
+            {t("Queue")}
+            <small>{queue?.ids.length}</small>
+          </NavLink>
+        </nav>
+        <div className="side-print print">
+          <div className="disc" />
+        </div>
+        <small>JM MUSIC / 01</small>
+      </aside>
+      <main className="discover">
+        <header>
+          <Brand />
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const q = search.current?.value.trim();
+              navigate(q ? `/search?q=${encodeURIComponent(q)}` : "/");
+            }}
+          >
+            <Search />
+            <input
+              ref={search}
+              key={query}
+              defaultValue={query}
+              type="search"
+              aria-label={t("Search songs, artists or albums")}
+              maxLength={120}
+              placeholder={t("Search songs, artists or albums")}
+            />
+            <kbd>⌘ K</kbd>
+          </form>
+          <Tools logout={logout} />
+        </header>
+        {(library.error ||
+          initial.error ||
+          results.error ||
+          restored.error) && (
+          <p role="alert">
+            {t("Load failed")}{" "}
+            <button onClick={() => location.reload()}>{t("Reload")}</button>
+          </p>
+        )}
+        {message && (
+          <p role="alert">
+            {t(message)}{" "}
+            <button onClick={() => location.reload()}>{t("Reload")}</button>
+          </p>
+        )}
+        {collection && featured && (
+          <section className="collection">
+            <img src={featured.cover} alt="" />
+            <div>
+              <small>JM MUSIC / {t("Playlist")}</small>
+              <h1>{t("New releases")}</h1>
+              <p>
+                {list.length} ·{" "}
+                {time(list.reduce((n, s) => n + s.durationMs, 0) / 1000)}
+              </p>
+              <button
+                className="primary"
+                disabled={!queue || pending}
+                onClick={() => void select(list, 0)}
+              >
+                <Play fill="currentColor" />
+                {t("Play all")}
+              </button>
+            </div>
+          </section>
+        )}
+        {!queued && !query && !collection && (
+          <section className="hero">
+            <div
+              className="wash"
+              style={
+                featured
+                  ? { backgroundImage: `url("${featured.cover}")` }
+                  : undefined
+              }
+            />
+            <div className="info">
+              <span>JM SELECTS &nbsp; / &nbsp; 01</span>
+              <h1>{featured?.name || t("Discover")}</h1>
+              <p>
+                {featured
+                  ? `${featured.artist} · ${featured.album}`
+                  : t("Start by publishing a track in Studio.")}
+              </p>
+              {featured && (
+                <button
+                  className="primary"
+                  disabled={pending || !queue}
+                  onClick={() => void select(list, 0)}
+                >
+                  <Play fill="currentColor" />
+                  {t("Listen now")}
+                </button>
+              )}
+            </div>
+            <div className="sleeve">
+              {featured ? (
+                <img alt="" src={featured.cover} />
+              ) : (
+                <div className="print">
+                  <div className="disc" />
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+        <div className="heading">
+          <h2>
+            {!queued && !query && !collection ? (
+              <NavLink to="/playlists/latest">
+                {t("New releases")}
+                <ArrowUpRight />
+              </NavLink>
+            ) : (
+              t(queued ? "Queue" : query ? "Search results" : "All tracks")
+            )}
+          </h2>
+          <button
+            aria-label={t("Refresh")}
+            onClick={() => void (query ? results : library).refetch()}
+          >
+            <Disc3 />
+          </button>
+        </div>
+        {library.isLoading ||
+        initial.isLoading ||
+        results.isLoading ||
+        (queued && restored.isLoading) ? (
+          <div className="skeleton" />
+        ) : !list.length ? (
+          <p className="empty">{t(empty)}</p>
+        ) : (
+          list.map((song, i) => (
+            <button
+              className="track"
+              key={`${song.id}-${i}`}
+              disabled={pending || !queue}
+              onClick={() => void select(list, i)}
+            >
+              <small>
+                {current?.id === song.id &&
+                playing &&
+                (!queued || i === queue?.current) ? (
+                  <AudioLines />
+                ) : (
+                  String(i + 1).padStart(2, "0")
+                )}
+              </small>
+              <img alt="" src={song.cover} />
+              <div>
+                <b>{song.name}</b>
+                <small>{song.artist}</small>
+              </div>
+              <span>{song.album}</span>
+              <small>{time(song.durationMs / 1000)}</small>
+              <Play />
+            </button>
+          ))
+        )}
+      </main>
+      <footer>
+        <Dialog.Root>
+          <Dialog.Trigger
+            disabled={!current}
+            className="current"
+            aria-label={t("Now playing")}
+          >
+            {current ? (
+              <>
+                <img src={current.cover} alt="" />
+                <div>
+                  <b>{current.name}</b>
+                  <small>{current.artist}</small>
+                </div>
+                <ArrowUpRight />
+              </>
+            ) : (
+              <>
+                <Disc3 />
+                {t("No track selected")}
+              </>
+            )}
+          </Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Overlay className="overlay" />
+            <Dialog.Content aria-describedby={undefined} className="expanded">
+              <Dialog.Close aria-label={t("Close")}>
+                <X />
+              </Dialog.Close>
+              <section>
+                <img src={current?.cover} alt="" />
+                <Dialog.Title>{current?.name}</Dialog.Title>
+                <small>{current?.artist}</small>
+                {controls}
+                <Progress audio={audio} />
+              </section>
+              <pre>
+                {lyrics.replace(/\[\d+:\d+(?:\.\d+)?\]/g, "") || t("No lyrics")}
+              </pre>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+        <section>
+          {controls}
+          <Progress audio={audio} />
+        </section>
+        <div className="volume">
+          <Volume2 />
+          <input
+            type="range"
+            aria-label="Volume"
+            min={0}
+            max={1}
+            step={0.01}
+            defaultValue={1}
+            onChange={(e) => (audio.volume = e.target.valueAsNumber)}
+          />
+          <NavLink to="/queue" aria-label={t("Queue")}>
+            <ListMusic />
+          </NavLink>
+        </div>
+      </footer>
+    </div>
+  );
+}
+createRoot(document.getElementById("root")!).render(
+  <BrowserRouter>
+    <Access>{(logout) => <Listen logout={logout} />}</Access>
+  </BrowserRouter>,
+);
