@@ -731,6 +731,8 @@ export interface components {
             name: string;
             artist: string;
             album: string;
+            artistId: string;
+            albumId: string;
             cover: string;
             status: string;
             durationMs: number;
@@ -826,6 +828,7 @@ export interface components {
         };
         Library: {
             playlists: components["schemas"]["Playlist"][];
+            artists: components["schemas"]["Option"][];
             favorites: string[];
             saved: string[];
             recent: string[];
@@ -1351,6 +1354,9 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string;
+                field?: "all" | "track" | "artist" | "album" | "video";
+                artist?: string;
+                album?: string;
                 /** @description Comma-separated queue IDs */
                 ids?: string;
             };

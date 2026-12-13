@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { NavLink } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp, Heart, Plus, Trash2 } from "lucide-react";
 import { api, unwrap, type Song } from "@jm/api-client";
@@ -96,11 +97,14 @@ export function useLibrary() {
       setBusy(false);
     }
   }
-  function favorite(kind: "playlist" | "song", id: string) {
+  function favorite(kind: "playlist" | "song" | "artist", id: string) {
     const params = { path: { kind, id } };
-    const liked = (
-      kind === "song" ? data.data?.favorites : data.data?.saved
-    )?.includes(id);
+    const liked =
+      kind === "artist"
+        ? data.data?.artists.some((a) => a.id === id)
+        : (kind === "song" ? data.data?.favorites : data.data?.saved)?.includes(
+            id,
+          );
     return write(() =>
       liked
         ? unwrap(api.DELETE("/me/favorites/{kind}/{id}", { params }))
@@ -211,6 +215,11 @@ export function LibraryPanel({
         {t("Updated")} {new Date(data.data.asOf).toLocaleTimeString()}
       </small>
       <div className="tabs">
+        {data.data.artists.map((a) => (
+          <NavLink className="credit-link" key={a.id} to={"/artists/" + a.id}>
+            {a.name}
+          </NavLink>
+        ))}
         {Object.entries(views).map(([key, label]) => (
           <button
             key={key}

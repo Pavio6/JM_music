@@ -34,10 +34,19 @@ const (
 
 // Defines values for UploadRequestKind.
 const (
-	Audio  UploadRequestKind = "audio"
-	Cover  UploadRequestKind = "cover"
-	Lyrics UploadRequestKind = "lyrics"
-	Video  UploadRequestKind = "video"
+	UploadRequestKindAudio  UploadRequestKind = "audio"
+	UploadRequestKindCover  UploadRequestKind = "cover"
+	UploadRequestKindLyrics UploadRequestKind = "lyrics"
+	UploadRequestKindVideo  UploadRequestKind = "video"
+)
+
+// Defines values for SearchParamsField.
+const (
+	SearchParamsFieldAlbum  SearchParamsField = "album"
+	SearchParamsFieldAll    SearchParamsField = "all"
+	SearchParamsFieldArtist SearchParamsField = "artist"
+	SearchParamsFieldTrack  SearchParamsField = "track"
+	SearchParamsFieldVideo  SearchParamsField = "video"
 )
 
 // Comment defines model for Comment.
@@ -103,6 +112,7 @@ type InboxEvent struct {
 
 // Library defines model for Library.
 type Library struct {
+	Artists   []Option   `json:"artists"`
 	AsOf      string     `json:"asOf"`
 	Favorites []string   `json:"favorites"`
 	Hot       []string   `json:"hot"`
@@ -256,7 +266,9 @@ type Session struct {
 // Song defines model for Song.
 type Song struct {
 	Album        string `json:"album"`
+	AlbumId      string `json:"albumId"`
 	Artist       string `json:"artist"`
+	ArtistId     string `json:"artistId"`
 	Cover        string `json:"cover"`
 	Downloadable bool   `json:"downloadable"`
 	DurationMs   int    `json:"durationMs"`
@@ -331,11 +343,17 @@ type DeletePlaylistParams struct {
 
 // SearchParams defines parameters for Search.
 type SearchParams struct {
-	Q *string `form:"q,omitempty" json:"q,omitempty"`
+	Q      *string            `form:"q,omitempty" json:"q,omitempty"`
+	Field  *SearchParamsField `form:"field,omitempty" json:"field,omitempty"`
+	Artist *string            `form:"artist,omitempty" json:"artist,omitempty"`
+	Album  *string            `form:"album,omitempty" json:"album,omitempty"`
 
 	// Ids Comma-separated queue IDs
 	Ids *string `form:"ids,omitempty" json:"ids,omitempty"`
 }
+
+// SearchParamsField defines parameters for Search.
+type SearchParamsField string
 
 // AdminActionJSONRequestBody defines body for AdminAction for application/json ContentType.
 type AdminActionJSONRequestBody = OperationInput
@@ -1523,6 +1541,30 @@ func (siw *ServerInterfaceWrapper) Search(c *gin.Context) {
 	err = runtime.BindQueryParameter("form", true, false, "q", c.Request.URL.Query(), &params.Q)
 	if err != nil {
 		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter q: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "field" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "field", c.Request.URL.Query(), &params.Field)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter field: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "artist" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "artist", c.Request.URL.Query(), &params.Artist)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter artist: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "album" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "album", c.Request.URL.Query(), &params.Album)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter album: %w", err), http.StatusBadRequest)
 		return
 	}
 

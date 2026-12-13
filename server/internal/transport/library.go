@@ -11,7 +11,11 @@ func (h handler) Library(c *gin.Context) {
 	for i, p := range x.Playlists {
 		lists[i] = Playlist{Id: p.ID, Ids: p.IDs, Name: p.Name, Version: p.Version, Public: p.Public, Mine: p.Mine}
 	}
-	respond(c, 200, Library{Playlists: lists, Favorites: x.Favorites, Saved: x.Saved, Recent: x.Recent, Top: x.Top, Hot: x.Hot, Rising: x.Rising, Releases: x.Releases, TodayMs: x.TodayMS, AsOf: x.AsOf}, e)
+	artists := make([]Option, len(x.Artists))
+	for i, a := range x.Artists {
+		artists[i] = Option{Id: a.ID, Name: a.Name}
+	}
+	respond(c, 200, Library{Artists: artists, Playlists: lists, Favorites: x.Favorites, Saved: x.Saved, Recent: x.Recent, Top: x.Top, Hot: x.Hot, Rising: x.Rising, Releases: x.Releases, TodayMs: x.TodayMS, AsOf: x.AsOf}, e)
 }
 func (h handler) SavePlaylist(c *gin.Context, id string) {
 	var p PlaylistInput

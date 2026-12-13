@@ -74,8 +74,21 @@ function Listen({ logout }: { logout: () => void }) {
   const personal = useLibrary();
   const shelf = loc.pathname === "/library";
   const queued = loc.pathname === "/queue";
-  const collection = loc.pathname === "/playlists/latest";
+  const artist = loc.pathname.match(/^\/artists\/([a-f0-9]{32})$/)?.[1];
+  const album = loc.pathname.match(/^\/albums\/([a-f0-9]{32})$/)?.[1];
+  const collection =
+    !!artist || !!album || loc.pathname === "/playlists/latest";
   const query = new URLSearchParams(loc.search).get("q") || "";
+  const fields = {
+    all: "All tracks",
+    track: "Track",
+    artist: "Artist",
+    album: "Album",
+    video: "Music video",
+  } as const;
+  const [field, setField] = useState<keyof typeof fields>("all");
+  const filtered = !!artist || !!album || !!query;
+  const following = personal.data.data?.artists.some((a) => a.id === artist);
   const [audio] = useState(() => new Audio());
   const listen = useListening(audio);
   const [playing, setPlaying] = useState(false);
@@ -95,10 +108,17 @@ function Listen({ logout }: { logout: () => void }) {
     queryFn: () => unwrap(api.GET("/search")),
   });
   const results = useQuery({
-    queryKey: ["search", query],
-    enabled: !!query,
+    queryKey: ["search", query, field, artist, album],
+    enabled: filtered,
     queryFn: ({ signal }) =>
-      unwrap(api.GET("/search", { params: { query: { q: query } }, signal })),
+      unwrap(
+        api.GET("/search", {
+          params: {
+            query: { q: query, artist, album, field: query ? field : "all" },
+          },
+          signal,
+        }),
+      ),
   });
   const initial = useQuery({
     queryKey: ["queue"],
@@ -128,7 +148,7 @@ function Listen({ logout }: { logout: () => void }) {
       .map((id) => byID.get(id))
       .filter((song): song is Song => !!song) ?? [];
   const incomplete = entries.length !== queue?.ids.length;
-  const list = queued ? entries : query ? (results.data ?? []) : tracks;
+  const list = queued ? entries : filtered ? (results.data ?? []) : tracks;
   const current = queue ? byID.get(queue.ids[queue.current]) : undefined;
   useEffect(() => {
     const started = () => setPlaying(true);
@@ -424,12 +444,51 @@ function Listen({ logout }: { logout: () => void }) {
           />
         ) : (
           <>
+            {query && (
+              <div className="tabs">
+                {(Object.keys(fields) as (keyof typeof fields)[]).map((k) => (
+                  <button
+                    key={k}
+                    aria-pressed={field === k}
+                    onClick={() => setField(k)}
+                  >
+                    {t(fields[k])}
+                  </button>
+                ))}
+              </div>
+            )}
             {collection && featured && (
               <section className="collection">
                 <img src={featured.cover} alt="" />
                 <div>
-                  <small>JM MUSIC / {t("Playlist")}</small>
-                  <h1>{t("New releases")}</h1>
+                  <small>
+                    JM MUSIC /{" "}
+                    {t(artist ? "Artist" : album ? "Album" : "Playlist")}
+                  </small>
+                  <h1>
+                    {artist
+                      ? featured.artist
+                      : album
+                        ? featured.album
+                        : t("New releases")}
+                  </h1>
+                  {artist && (
+                    <button
+                      disabled={personal.busy || !personal.data.data}
+                      aria-pressed={following}
+                      onClick={() => void personal.favorite("artist", artist)}
+                    >
+                      {t(following ? "Unfollow" : "Follow")}
+                    </button>
+                  )}
+                  {album && (
+                    <NavLink
+                      className="credit-link"
+                      to={"/artists/" + featured.artistId}
+                    >
+                      {featured.artist}
+                    </NavLink>
+                  )}
                   <p>
                     {list.length} ·{" "}
                     {time(list.reduce((n, s) => n + s.durationMs, 0) / 1000)}
@@ -485,6 +544,26 @@ function Listen({ logout }: { logout: () => void }) {
                 </div>
               </section>
             )}
+            {featured && !queued && !query && (
+              <div className="tabs credits">
+                {!artist && (
+                  <NavLink
+                    className="credit-link"
+                    to={"/artists/" + featured.artistId}
+                  >
+                    {featured.artist}
+                  </NavLink>
+                )}
+                {!album && (
+                  <NavLink
+                    className="credit-link"
+                    to={"/albums/" + featured.albumId}
+                  >
+                    {featured.album}
+                  </NavLink>
+                )}
+              </div>
+            )}
             <div className="heading">
               <h2>
                 {!queued && !query && !collection ? (
@@ -498,7 +577,7 @@ function Listen({ logout }: { logout: () => void }) {
               </h2>
               <button
                 aria-label={t("Refresh")}
-                onClick={() => void (query ? results : library).refetch()}
+                onClick={() => void (filtered ? results : library).refetch()}
               >
                 <Disc3 />
               </button>
@@ -586,7 +665,20 @@ function Listen({ logout }: { logout: () => void }) {
               <section>
                 <img src={current?.cover} alt="" />
                 <Dialog.Title>{current?.name}</Dialog.Title>
-                <small>{current?.artist}</small>
+                {current && (
+                  <div className="bar credits">
+                    <Dialog.Close asChild>
+                      <NavLink to={"/artists/" + current.artistId}>
+                        {current.artist}
+                      </NavLink>
+                    </Dialog.Close>
+                    <Dialog.Close asChild>
+                      <NavLink to={"/albums/" + current.albumId}>
+                        {current.album}
+                      </NavLink>
+                    </Dialog.Close>
+                  </div>
+                )}
                 {controls}
                 <Progress audio={audio} />
                 {current && (

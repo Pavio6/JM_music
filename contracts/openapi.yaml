@@ -128,6 +128,9 @@ paths:
       operationId: Search
       parameters:
         - {name: q, in: query, schema: {type: string, maxLength: 120}}
+        - {name: field, in: query, schema: {type: string, enum: [all, track, artist, album, video]}}
+        - {name: artist, in: query, schema: {type: string}}
+        - {name: album, in: query, schema: {type: string}}
         - {name: ids, in: query, description: Comma-separated queue IDs, schema: {type: string, maxLength: 3299}}
       responses: *songs
   /songs/{id}/download-grants:
@@ -341,8 +344,8 @@ components:
       properties: {name: {type: string}, albumId: {type: string}, audio: {type: string}, cover: {type: string}, lyrics: {type: string}, video: {type: string}, downloadable: {type: boolean}}
     Song:
       type: object
-      required: [id, name, artist, album, cover, status, durationMs, video, downloadable]
-      properties: {id: {type: string}, name: {type: string}, artist: {type: string}, album: {type: string}, cover: {type: string}, status: {type: string}, durationMs: {type: integer}, video: {type: boolean}, downloadable: {type: boolean}}
+      required: [id, name, artist, album, artistId, albumId, cover, status, durationMs, video, downloadable]
+      properties: {id: {type: string}, name: {type: string}, artist: {type: string}, album: {type: string}, artistId: {type: string}, albumId: {type: string}, cover: {type: string}, status: {type: string}, durationMs: {type: integer}, video: {type: boolean}, downloadable: {type: boolean}}
     Grant:
       type: object
       required: [url, lyrics, expiresIn]
@@ -422,9 +425,10 @@ components:
       properties: {song: {type: string}, elapsedMs: {type: integer}}
     Library:
       type: object
-      required: [playlists, favorites, saved, recent, top, hot, rising, releases, todayMs, asOf]
+      required: [playlists, favorites, saved, artists, recent, top, hot, rising, releases, todayMs, asOf]
       properties:
         playlists: {type: array, items: {$ref: '#/components/schemas/Playlist'}}
+        artists: {type: array, items: {$ref: '#/components/schemas/Option'}}
         favorites: *ids
         saved: *ids
         recent: *ids

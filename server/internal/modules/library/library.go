@@ -22,7 +22,9 @@ type Playlist struct {
 	Version      int
 	Public, Mine bool
 }
+type Artist struct{ ID, Name string }
 type Snapshot struct {
+	Artists                                              []Artist
 	Playlists                                            []Playlist
 	Favorites, Saved, Recent, Top, Hot, Rising, Releases []string
 	TodayMS                                              int64
@@ -106,7 +108,7 @@ func (s Service) Delete(ctx context.Context, user, id string, version int) error
 	return tx.Commit()
 }
 func (s Service) Favorite(ctx context.Context, user, kind, id string, keep bool) error {
-	if !validID.MatchString(id) || (kind != "song" && kind != "playlist") {
+	if !validID.MatchString(id) || (kind != "song" && kind != "playlist" && kind != "artist") {
 		return platform.ErrInvalid
 	}
 	if !keep {
@@ -115,6 +117,9 @@ func (s Service) Favorite(ctx context.Context, user, kind, id string, keep bool)
 	}
 	visibility := "SELECT ?,?,id FROM songs WHERE id=? AND status='published'"
 	args := []any{user, kind, id}
+	if kind == "artist" {
+		visibility = "SELECT ?,?,a.id FROM artists a WHERE a.id=? AND EXISTS(SELECT 1 FROM albums b JOIN songs s ON s.album_id=b.id WHERE b.artist_id=a.id AND s.status='published')"
+	}
 	if kind == "playlist" {
 		visibility = "SELECT ?,?,id FROM playlists WHERE id=? AND (shared OR owner_id=?)"
 		args = append(args, user)
@@ -233,6 +238,21 @@ func (s Service) Snapshot(ctx context.Context, user string) (Snapshot, error) {
 		if e = r.Err(); e != nil {
 			return out, e
 		}
+	}
+	artists, e := tx.QueryContext(ctx, `SELECT a.id,a.name FROM favorites f JOIN artists a ON a.id=f.target_id WHERE f.user_id=? AND f.kind='artist' AND EXISTS(SELECT 1 FROM albums b JOIN songs s ON s.album_id=b.id WHERE b.artist_id=a.id AND s.status='published') ORDER BY f.created_at DESC,a.id LIMIT 100`, user)
+	if e != nil {
+		return out, e
+	}
+	defer artists.Close()
+	for artists.Next() {
+		var a Artist
+		if e = artists.Scan(&a.ID, &a.Name); e != nil {
+			return out, e
+		}
+		out.Artists = append(out.Artists, a)
+	}
+	if e = artists.Err(); e != nil {
+		return out, e
 	}
 	return out, tx.Commit()
 }

@@ -105,11 +105,22 @@ user.call(fav, {}, "PUT", 404)
 admin.call("/me/library", expect=403)
 assert not user.call("/search?ids=" + song)
 assert admin.call(path, {})["url"]
+assert not user.call("/search?artist=" + artist["id"])
+artist_path = "/me/favorites/artist/" + artist["id"]
+user.call(artist_path, {}, "PUT", 404)
 admin.call("/admin/songs/" + song + "/publish", {}, expect=204)
 assert user.call("/search?q=" + name[-8:])[0]["id"] == song
 assert [row["id"] for row in user.call("/search?ids=" + song)] == [song]
 admin.call("/admin/songs/" + song + "/publish", {}, expect=409)
 user.call("/songs/" + song + "/download-grants", {}, expect=404)
+assert user.call("/search?artist=" + artist["id"])[0]["albumId"] == album["id"]
+assert user.call("/search?album=" + album["id"])[0]["artistId"] == artist["id"]
+assert not user.call("/search?field=video&artist=" + artist["id"])
+user.call("/search?field=bad", expect=400)
+for _ in range(2):
+    user.call(artist_path, {}, "PUT", 204)
+assert [a["id"] for a in user.call("/me/library")["artists"]].count(artist["id"]) == 1
+user.call(artist_path, method="DELETE", expect=204)
 grant = user.call(path, {})
 with urlopen(Request(grant["url"], headers={"Range": "bytes=0-3"})) as res:
     assert res.status == 206 and res.read() == b"RIFF"

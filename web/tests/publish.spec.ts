@@ -83,6 +83,15 @@ test("publish, search, play across navigation and restore a paused queue", async
   await signIn(listener);
   await expect(listener.locator(".hero")).toContainText(title);
   await shot(listener, "home");
+  await listener.locator('a[href^="/artists/"]').first().click();
+  await expect(listener.locator(".collection h1")).toContainText("Neon Atlas");
+  await listener.getByRole("button", { name: "Follow", exact: true }).click();
+  await listener.getByRole("button", { name: "Unfollow", exact: true }).click();
+  await listener.locator('a[href^="/albums/"]').first().click();
+  await expect(listener.locator(".collection h1")).toContainText(
+    "After the Solstice",
+  );
+  await listener.locator('nav a[href="/"]').click();
   await listener.locator('a[href="/playlists/latest"]').click();
   await expect(
     listener.getByRole("button", { name: "Play all" }),
@@ -92,6 +101,7 @@ test("publish, search, play across navigation and restore a paused queue", async
   await search.fill(title);
   await search.press("Enter");
   await expect(listener).toHaveURL(/search/);
+  await listener.getByRole("button", { name: "Track", exact: true }).click();
   await listener.locator(".track").filter({ hasText: title }).click();
   const position = () =>
     listener
