@@ -79,11 +79,25 @@ test("publish, search, play across navigation and restore a paused queue", async
   await page.getByRole("button", { name: "Audit", exact: true }).click();
   await expect(page.locator(".records")).toContainText("publish");
   await shot(page, "operations");
+  await page.getByRole("button", { name: "Videos", exact: true }).click();
+  const videoRow = page.locator(".records article").filter({ hasText: title });
+  page.once("dialog", (d) => d.accept());
+  await videoRow.getByRole("button", { name: "Hide video" }).click();
+  await expect(videoRow).toContainText("Hidden");
   const listener = await context.newPage();
   await signIn(listener);
   await expect(
     listener.locator(".track").filter({ hasText: title }),
   ).toBeVisible();
+  const videoVisible = () =>
+    listener.evaluate(async (q) => {
+      const r = await fetch("/api/v1/search?q=" + encodeURIComponent(q));
+      return (await r.json())[0]?.video;
+    }, title);
+  await expect.poll(videoVisible).toBe(false);
+  page.once("dialog", (d) => d.accept());
+  await videoRow.getByRole("button", { name: "Show video" }).click();
+  await expect.poll(videoVisible).toBe(true);
   await shot(listener, "home");
   // An active editorial slot may feature an older release on the home page.
   await listener.locator('a[href="/playlists/latest"]').click();

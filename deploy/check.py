@@ -252,12 +252,22 @@ assert all(x["id"] != comment["id"] for x in user.call(comment_path))
 action("restore", [comment["id"]])
 action("unpublish", [song, "f" * 32], expect=409)
 assert user.call(path, {})["url"]
+other = admin.call("/admin/albums", dict(name="Other", artistId=artist["id"]))
+action("moveTrack", [song], other["id"], 409)
+action("retire", [song], expect=409)
 action("unpublish", [song])
+action("retire", [song])
+action("publish", [song], expect=409)
+action("recover", [song])
+action("moveTrack", [song], other["id"])
 assert not any(item["id"] == song for item in user.call("/me/placements"))
 action("removePlacement", [song])
 user.call(path, {}, expect=404)
 assert not user.call("/search?ids=" + song)
 action("publish", [song])
+assert user.call("/search?ids=" + song)[0]["albumId"] == other["id"]
+for section in ["Videos", "Category+mix", "Open+feedback", "Replied+feedback"]:
+    assert "total" in admin.call("/admin/operations?section=" + section + "&page=1")
 assert user.call(path, {})["url"]
 assert any(
     x["title"] == "publish"
@@ -274,6 +284,8 @@ try:
             204,
         )
     peer = profiles[1]["id"]
+    action("renameListener", [peer], "Southern")
+    assert second.call("/me/community")["me"]["alias"] == "Southern"
     me = profiles[0]["id"]
     send = "/me/conversations/" + peer
     receive = "/me/conversations/" + me
@@ -329,6 +341,7 @@ try:
         second.call("/me/profile", dict(opts, public=False, inbox=False), "PUT", 204)
         assert not user.call(links + "followers") and not user.call(links + "playlists")
         assert not second.call("/me/community")["me"]["showFollowers"]
+        action("renameListener", [peer], "Southern", 409)
     finally:
         version = next(
             x["version"]

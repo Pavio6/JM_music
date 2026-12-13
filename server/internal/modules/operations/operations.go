@@ -17,11 +17,15 @@ type Row struct{ ID, Title, Detail, Status string }
 
 // No account credentials, private conversations, signed URLs or raw error details belong here.
 var sections = map[string]string{
-	"Categories": `SELECT id,name,'',kind FROM taxonomy ORDER BY kind,name,id`,
-	"Placements": `SELECT p.song_id,s.name,CONCAT(p.label,' · #',p.priority,' · ',FROM_UNIXTIME(p.starts_at),' — ',FROM_UNIXTIME(p.ends_at)),CASE WHEN s.status<>'published' THEN 'Hidden' WHEN p.starts_at>UNIX_TIMESTAMP() THEN 'Scheduled' WHEN p.ends_at<=UNIX_TIMESTAMP() THEN 'Expired' ELSE 'Visible' END FROM placements p JOIN songs s ON s.id=p.song_id ORDER BY priority,song_id`,
-	"Filters":    `SELECT id,term,'','' FROM blocked_terms ORDER BY term,id`,
-	"Artists":    `SELECT a.id,a.name,COUNT(b.id),'' FROM artists a LEFT JOIN albums b ON b.artist_id=a.id GROUP BY a.id ORDER BY a.name,a.id`,
-	"Albums":     `SELECT b.id,b.name,a.name,'' FROM albums b JOIN artists a ON a.id=b.artist_id ORDER BY b.name,b.id`,
+	"Videos":           `SELECT id,name,status,IF(video_visible,'Visible','Hidden') FROM songs WHERE video_id IS NOT NULL ORDER BY created_at DESC,id`,
+	"Open feedback":    `SELECT id,body,reply,'Open' FROM feedback WHERE reply='' ORDER BY created_at DESC,id`,
+	"Replied feedback": `SELECT id,body,reply,'Replied' FROM feedback WHERE reply<>'' ORDER BY created_at DESC,id`,
+	"Category mix":     `SELECT t.id,t.name,COUNT(p.id),t.kind FROM taxonomy t LEFT JOIN playlists p ON t.id=p.category AND p.shared GROUP BY t.id ORDER BY COUNT(p.id) DESC,t.id`,
+	"Categories":       `SELECT id,name,'',kind FROM taxonomy ORDER BY kind,name,id`,
+	"Placements":       `SELECT p.song_id,s.name,CONCAT(p.label,' · #',p.priority,' · ',FROM_UNIXTIME(p.starts_at),' — ',FROM_UNIXTIME(p.ends_at)),CASE WHEN s.status<>'published' THEN 'Hidden' WHEN p.starts_at>UNIX_TIMESTAMP() THEN 'Scheduled' WHEN p.ends_at<=UNIX_TIMESTAMP() THEN 'Expired' ELSE 'Visible' END FROM placements p JOIN songs s ON s.id=p.song_id ORDER BY priority,song_id`,
+	"Filters":          `SELECT id,term,'','' FROM blocked_terms ORDER BY term,id`,
+	"Artists":          `SELECT a.id,a.name,COUNT(b.id),'' FROM artists a LEFT JOIN albums b ON b.artist_id=a.id GROUP BY a.id ORDER BY a.name,a.id`,
+	"Albums":           `SELECT b.id,b.name,a.name,'' FROM albums b JOIN artists a ON a.id=b.artist_id ORDER BY b.name,b.id`,
 	"Overview": `SELECT '1','Listeners',COUNT(*),'' FROM accounts WHERE role='listener' AND enabled
  UNION ALL SELECT '2','Published',COUNT(*),'' FROM songs WHERE status='published'
  UNION ALL SELECT '3','Plays',COUNT(*),'' FROM listens WHERE credited
@@ -80,7 +84,10 @@ func (s Service) Apply(ctx context.Context, actor, action, text string, ids []st
 	if len(ids) == 0 || len(ids) > 50 || length > 1000 {
 		return platform.ErrInvalid
 	}
-	if action == "reply" || action == "blockTerm" || strings.HasPrefix(action, "add") || strings.HasPrefix(action, "rename") {
+	if (action == "moveTrack" && !key.MatchString(text)) || (action == "renameListener" && length > 60) {
+		return platform.ErrInvalid
+	}
+	if action == "moveTrack" || action == "reply" || action == "blockTerm" || strings.HasPrefix(action, "add") || strings.HasPrefix(action, "rename") {
 		if length == 0 || len(ids) != 1 || (action != "reply" && length > 120) {
 			return platform.ErrInvalid
 		}
@@ -110,6 +117,16 @@ func (s Service) Apply(ctx context.Context, actor, action, text string, ids []st
 	for _, id := range ids {
 		var r sql.Result
 		switch action {
+		case "moveTrack":
+			r, e = tx.ExecContext(ctx, `UPDATE songs s JOIN albums b ON b.id=? SET s.album_id=b.id WHERE s.id=? AND s.owner_id=? AND s.status='draft'`, text, id, actor)
+		case "retire":
+			r, e = tx.ExecContext(ctx, `UPDATE songs SET status='retired' WHERE id=? AND owner_id=? AND status='draft'`, id, actor)
+		case "recover":
+			r, e = tx.ExecContext(ctx, `UPDATE songs SET status='draft' WHERE id=? AND owner_id=? AND status='retired'`, id, actor)
+		case "hideVideo", "showVideo":
+			r, e = tx.ExecContext(ctx, `UPDATE songs SET video_visible=? WHERE id=? AND owner_id=? AND video_id IS NOT NULL AND video_visible<>?`, action == "showVideo", id, actor, action == "showVideo")
+		case "renameListener":
+			r, e = tx.ExecContext(ctx, `UPDATE accounts SET alias=? WHERE id=? AND role='listener' AND discoverable`, text, id)
 		case "disable", "enable":
 			r, e = tx.ExecContext(ctx, "UPDATE accounts SET enabled=?,session_epoch=session_epoch+1 WHERE id=? AND role='listener' AND enabled<>?", action == "enable", id, action == "enable")
 		case "revoke":

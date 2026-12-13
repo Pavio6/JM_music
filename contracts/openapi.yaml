@@ -353,7 +353,7 @@ components:
       type: object
       required: [action, ids, text]
       properties:
-        action: {type: string, enum: [disable, enable, revoke, reply, hide, restore, retry, unpublish, publish, rename, removePlacement, blockTerm, removeTerm, renameAlbum, renameArtist, addGenre, addRegion, addTag, removeCategory]}
+        action: {type: string, enum: [disable, enable, revoke, reply, hide, restore, retry, unpublish, publish, rename, removePlacement, blockTerm, removeTerm, renameAlbum, renameArtist, addGenre, addRegion, addTag, removeCategory, moveTrack, retire, recover, hideVideo, showVideo, renameListener]}
         ids: {type: array, items: {type: string}, minItems: 1, maxItems: 50}
         text: {type: string, maxLength: 1000}
     Name:

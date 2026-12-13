@@ -797,7 +797,7 @@ export interface components {
         };
         OperationInput: {
             /** @enum {string} */
-            action: "disable" | "enable" | "revoke" | "reply" | "hide" | "restore" | "retry" | "unpublish" | "publish" | "rename" | "removePlacement" | "blockTerm" | "removeTerm" | "renameAlbum" | "renameArtist" | "addGenre" | "addRegion" | "addTag" | "removeCategory";
+            action: "disable" | "enable" | "revoke" | "reply" | "hide" | "restore" | "retry" | "unpublish" | "publish" | "rename" | "removePlacement" | "blockTerm" | "removeTerm" | "renameAlbum" | "renameArtist" | "addGenre" | "addRegion" | "addTag" | "removeCategory" | "moveTrack" | "retire" | "recover" | "hideVideo" | "showVideo" | "renameListener";
             ids: string[];
             text: string;
         };

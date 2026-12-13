@@ -254,7 +254,7 @@ func (h handler) songs(c *gin.Context, owner, q string, ids []string, f catalog.
 	rows, e := h.library.Songs(c.Request.Context(), owner, q, ids, f)
 	songs := make([]Song, len(rows))
 	for i, v := range rows {
-		songs[i] = Song{Id: v.ID, Name: v.Name, Artist: v.Artist, Album: v.Album, ArtistId: v.ArtistID, AlbumId: v.AlbumID, Cover: v.Cover, DurationMs: int(v.DurationMs), Status: v.Status, Video: v.VideoID.Valid, Downloadable: v.Downloadable}
+		songs[i] = Song{Id: v.ID, Name: v.Name, Artist: v.Artist, Album: v.Album, ArtistId: v.ArtistID, AlbumId: v.AlbumID, Cover: v.Cover, DurationMs: int(v.DurationMs), Status: v.Status, Video: v.VideoID.Valid && (v.VideoVisible || owner != ""), Downloadable: v.Downloadable}
 	}
 	respond(c, 200, songs, e)
 }

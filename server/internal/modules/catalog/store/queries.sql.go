@@ -100,13 +100,13 @@ func (q *Queries) Artists(ctx context.Context) ([]Artist, error) {
 }
 
 const songs = `-- name: Songs :many
-SELECT s.id,s.name,s.status,a.id AS artist_id,b.id AS album_id,a.name AS artist,b.name AS album,c.object_key AS cover, t.duration_ms,s.video_id,s.downloadable
+SELECT s.id,s.name,s.status,a.id AS artist_id,b.id AS album_id,a.name AS artist,b.name AS album,c.object_key AS cover, t.duration_ms,s.video_id,s.video_visible,s.downloadable
 FROM songs s JOIN albums b ON b.id=s.album_id JOIN artists a ON a.id=b.artist_id
 JOIN assets c ON c.id=s.cover_id JOIN assets t ON t.id=s.audio_id
 WHERE (s.status='published' OR s.owner_id=?)
   AND (?=1 OR a.id=?)
   AND (?=1 OR b.id=?)
-  AND (?=1 OR s.video_id IS NOT NULL)
+  AND (?=1 OR (s.video_id IS NOT NULL AND s.video_visible))
   AND (LOCATE(?,CASE ? WHEN 'track' THEN s.name WHEN 'artist' THEN a.name WHEN 'album' THEN b.name ELSE concat_ws(' ',s.name,a.name,b.name) END) > 0 OR ?=1)
   AND (?=1 OR s.id IN (/*SLICE:song_ids*/?))
 ORDER BY s.created_at DESC,s.id LIMIT 100
@@ -137,6 +137,7 @@ type SongsRow struct {
 	Cover        string
 	DurationMs   int32
 	VideoID      sql.NullString
+	VideoVisible bool
 	Downloadable bool
 }
 
@@ -180,6 +181,7 @@ func (q *Queries) Songs(ctx context.Context, arg SongsParams) ([]SongsRow, error
 			&i.Cover,
 			&i.DurationMs,
 			&i.VideoID,
+			&i.VideoVisible,
 			&i.Downloadable,
 		); err != nil {
 			return nil, err

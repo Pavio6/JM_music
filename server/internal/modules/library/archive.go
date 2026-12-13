@@ -17,7 +17,7 @@ func (s Service) Start(ctx context.Context, user, event, kind, target string) er
 	args := []any{target}
 	switch kind {
 	case "video":
-		check = `SELECT id FROM songs WHERE id=? AND video_id IS NOT NULL AND status='published' FOR SHARE`
+		check = `SELECT id FROM songs WHERE id=? AND video_id IS NOT NULL AND video_visible AND status='published' FOR SHARE`
 	case "playlist":
 		check = `SELECT p.id FROM playlists p JOIN playlist_items i ON i.playlist_id=p.id JOIN songs s ON s.id=i.song_id WHERE p.id=? AND (p.owner_id=? OR p.shared) AND s.status='published' LIMIT 1 FOR SHARE`
 		args = append(args, user)

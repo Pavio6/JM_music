@@ -8,6 +8,8 @@ import { Curator } from "./Curator";
 const sections = [
   "Overview",
   "Tracks",
+  "Videos",
+  "Category mix",
   "Artists",
   "Albums",
   "Placements",
@@ -35,8 +37,16 @@ function actions(section: string, status: string): OperationInput["action"][] {
       return ["removeTerm"];
     case "Listeners":
       return status === "Enabled" ? ["disable", "revoke"] : ["enable"];
+    case "Videos":
+      return [status === "Visible" ? "hideVideo" : "showVideo"];
     case "Tracks":
-      return [status === "draft" ? "publish" : "unpublish", "rename"];
+      return status === "retired"
+        ? ["recover"]
+        : status === "draft"
+          ? ["publish", "rename", "retire"]
+          : ["unpublish", "rename"];
+    case "Open feedback":
+    case "Replied feedback":
     case "Feedback":
       return status === "Open" ? ["reply"] : [];
     case "Comments":
@@ -52,13 +62,17 @@ export function Operations({ readOnly }: { readOnly: boolean }) {
   const client = useQueryClient();
   const [page, setPage] = useState(1);
   const [section, setSection] = useState(sections[0]);
+  const [album, setAlbum] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const tracks = useQuery({
     queryKey: ["studio"],
     enabled:
-      (section === "Placements" || section === "Categories") && !readOnly,
+      (section === "Placements" ||
+        section === "Categories" ||
+        section === "Albums") &&
+      !readOnly,
     queryFn: () => unwrap(api.GET("/admin/songs")),
   });
   const view = useQuery({
@@ -70,6 +84,7 @@ export function Operations({ readOnly }: { readOnly: boolean }) {
   });
   function go(s: string, p = 1) {
     setSection(s);
+    setAlbum("");
     setPage(p);
     setSelected([]);
     setError(false);
@@ -80,7 +95,7 @@ export function Operations({ readOnly }: { readOnly: boolean }) {
     initial = "",
   ) {
     if (busy || readOnly || !ids.length) return;
-    let text = "";
+    let text = action === "moveTrack" ? album : "";
     if (
       action === "reply" ||
       action === "blockTerm" ||
@@ -138,6 +153,59 @@ export function Operations({ readOnly }: { readOnly: boolean }) {
           </button>
         ))}
       </nav>
+      {section.endsWith("feedback") || section === "Feedback" ? (
+        <nav>
+          {["Feedback", "Open feedback", "Replied feedback"].map((s) => (
+            <button
+              key={s}
+              disabled={busy}
+              aria-pressed={section === s}
+              onClick={() => go(s)}
+            >
+              {t(s)}
+            </button>
+          ))}
+        </nav>
+      ) : null}
+      {!readOnly && section === "Albums" && view.data && (
+        <form
+          className="schedule"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            void apply("moveTrack", [String(f.get("track"))]);
+          }}
+        >
+          <label>
+            {t("Draft")}
+            <select required name="track">
+              {tracks.data
+                ?.filter((s) => s.status === "draft")
+                .map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} · {s.album}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label>
+            {t("Album")}
+            <select
+              value={album}
+              required
+              onChange={(e) => setAlbum(e.target.value)}
+            >
+              <option value="">—</option>
+              {view.data.rows.map((row) => (
+                <option key={row.id} value={row.id}>
+                  {row.title} · {row.detail}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button disabled={busy}>{t("moveTrack")}</button>
+        </form>
+      )}
       {!readOnly && section === "Categories" && view.data && (
         <>
           {(["addTag", "addGenre", "addRegion"] as const).map((a) => (
@@ -284,6 +352,16 @@ export function Operations({ readOnly }: { readOnly: boolean }) {
                   <p>{row.detail}</p>
                 </div>
                 <span>{t(row.status)}</span>
+                {!readOnly && section === "Listeners" && row.detail && (
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      void apply("renameListener", [row.id], row.detail)
+                    }
+                  >
+                    {t("renameListener")}
+                  </button>
+                )}
                 {!readOnly &&
                   actions(section, row.status).map((a) => (
                     <button

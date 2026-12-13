@@ -98,7 +98,7 @@ func (s Service) Songs(ctx context.Context, studioOwner, q string, ids []string,
 
 func (s Service) Video(ctx context.Context, owner, id string) (string, error) {
 	var key string
-	e := s.DB.QueryRowContext(ctx, `SELECT a.object_key FROM songs s JOIN assets a ON s.video_id=a.id WHERE s.id=? AND (s.status='published' OR s.owner_id=?) AND a.status='ready'`, id, owner).Scan(&key)
+	e := s.DB.QueryRowContext(ctx, `SELECT a.object_key FROM songs s JOIN assets a ON s.video_id=a.id WHERE s.id=? AND ((s.status='published' AND s.video_visible) OR s.owner_id=?) AND a.status='ready'`, id, owner).Scan(&key)
 	if e != nil {
 		return "", e
 	}

@@ -161,17 +161,17 @@ function Listen({ logout }: { logout: () => void }) {
       return s ? [[s.artistId, s.artist] as const] : [];
     }),
   );
-  // A restored queue may include songs outside the latest hundred releases.
+  // Queue metadata must survive navigation and reflect withdrawals independently of the home feed.
   const recent = new Set(tracks.map((s) => s.id));
-  const missing = queue?.ids.filter((id) => !recent.has(id)).join(",") ?? "";
+  const ids = [...new Set(queue?.ids)].join(",");
   const restored = useQuery({
-    queryKey: ["queue-tracks", missing],
-    enabled: !!missing && library.isSuccess,
-    queryFn: () =>
-      unwrap(api.GET("/search", { params: { query: { ids: missing } } })),
+    queryKey: ["queue-tracks", ids],
+    enabled: !!ids,
+    queryFn: ({ signal }) =>
+      unwrap(api.GET("/search", { params: { query: { ids } }, signal })),
   });
   const byID = new Map(
-    [...tracks, ...(results.data ?? []), ...(restored.data ?? [])].map((s) => [
+    (restored.data ?? [...tracks, ...(results.data ?? [])]).map((s) => [
       s.id,
       s,
     ]),
@@ -737,7 +737,11 @@ function Listen({ logout }: { logout: () => void }) {
               </h2>
               <button
                 aria-label={t("Refresh")}
-                onClick={() => void (filtered ? results : library).refetch()}
+                onClick={() =>
+                  void (
+                    queued && ids ? restored : filtered ? results : library
+                  ).refetch()
+                }
               >
                 <Disc3 />
               </button>
