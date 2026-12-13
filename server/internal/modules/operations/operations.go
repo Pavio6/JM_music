@@ -33,7 +33,8 @@ var sections = map[string]string{
 	"Jobs":        `SELECT id,kind,CONCAT(LEFT(id,8),' · ',attempt,' × · ',size_bytes,' B'),status FROM assets ORDER BY (status='failed') DESC,available_at DESC,id`,
 	"Audit":       `SELECT CAST(id AS CHAR),action,CONCAT(LEFT(actor,8),' → ',LEFT(target,8)),CAST(created_at AS CHAR) FROM audit_log ORDER BY id DESC`,
 	"Tracks":      `SELECT s.id,s.name,b.name,s.status FROM songs s JOIN albums b ON b.id=s.album_id ORDER BY s.created_at DESC,s.id`,
-	"Daily plays": `SELECT DATE(started_at),DATE(started_at),COUNT(*),'UTC' FROM listens WHERE credited GROUP BY DATE(started_at) ORDER BY DATE(started_at) DESC`,
+	"Daily plays": `SELECT CONCAT(play_day,kind),CONCAT(play_day,' UTC'),SUM(plays),kind FROM daily_plays GROUP BY play_day,kind ORDER BY play_day DESC,kind`,
+	"Top tracks":  `SELECT s.id,s.name,SUM(d.plays),'song' FROM daily_plays d JOIN songs s ON s.id=d.target_id WHERE d.kind='song' GROUP BY s.id ORDER BY SUM(d.plays) DESC,s.id`,
 }
 
 func (s Service) Page(ctx context.Context, section string, page int) ([]Row, int, error) {

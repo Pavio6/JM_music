@@ -28,7 +28,13 @@ import {
 import { api, unwrap, grant, type Queue, type Song } from "@jm/api-client";
 import { Access, Brand, time, Tools } from "@jm/ui";
 import { Community } from "./Community";
-import { LibraryPanel, Like, useLibrary, useListening } from "./Library";
+import {
+  LibraryPanel,
+  Like,
+  useLibrary,
+  useListening,
+  recordStart,
+} from "./Library";
 import { Lyrics } from "./Lyrics";
 import { MediaActions } from "./MediaActions";
 import { advance, type Step } from "./playback";
@@ -174,7 +180,12 @@ function Listen({ logout }: { logout: () => void }) {
       audio.load();
     };
   }, [audio, lifetime]);
-  async function play(id: string, resumeAt = 0, renewed = false) {
+  async function play(
+    id: string,
+    resumeAt = 0,
+    renewed = false,
+    playlist?: string,
+  ) {
     const request = ++version.current;
     setMessage("");
     audio.pause();
@@ -207,6 +218,8 @@ function Listen({ logout }: { logout: () => void }) {
           });
       else setLyrics("");
       await audio.play();
+      if (playlist && request === version.current)
+        recordStart("playlist", playlist);
     } catch {
       if (request === version.current) {
         setLyrics((value) => value ?? null);
@@ -214,7 +227,12 @@ function Listen({ logout }: { logout: () => void }) {
       }
     }
   }
-  async function save(body: Queue, positions: number[], start = true) {
+  async function save(
+    body: Queue,
+    positions: number[],
+    start = true,
+    playlist?: string,
+  ) {
     if (pending) return;
     setPending(true);
     setMessage("");
@@ -234,7 +252,7 @@ function Listen({ logout }: { logout: () => void }) {
         audio.load();
         source.current = "";
         setLyrics("");
-      } else if (start) void play(next.ids[next.current]);
+      } else if (start) void play(next.ids[next.current], 0, false, playlist);
     } catch (e) {
       setMessage(
         e instanceof Error && e.message === "conflict"
@@ -245,7 +263,7 @@ function Listen({ logout }: { logout: () => void }) {
       setPending(false);
     }
   }
-  function select(items: Song[], index: number) {
+  function select(items: Song[], index: number, playlist?: string) {
     if (!queue || !items[index]) return;
     const positions =
       queued && queue.mode === "shuffle"
@@ -256,6 +274,8 @@ function Listen({ logout }: { logout: () => void }) {
     void save(
       { ...queue, ids: items.map((s) => s.id), current: index },
       positions,
+      true,
+      playlist,
     );
   }
   function editQueue(song: Song, index: number) {

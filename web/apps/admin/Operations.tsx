@@ -16,6 +16,7 @@ const sections = [
   "Comments",
   "Jobs",
   "Daily plays",
+  "Top tracks",
   "Audit",
 ];
 function actions(section: string, status: string): OperationInput["action"][] {

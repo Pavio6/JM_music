@@ -268,6 +268,14 @@ paths:
       - {name: id, in: path, required: true, schema: {type: string}}
     put: {operationId: Favorite, responses: *empty}
     delete: {operationId: Unfavorite, responses: *empty}
+  /me/starts/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+    put:
+      operationId: StartMedia
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MediaStart'}}}
+      responses: *empty
   /me/listens/{id}:
     parameters: *id
     put:
@@ -433,15 +441,20 @@ components:
         <<: *playlistFields
         id: {type: string}
         mine: {type: boolean}
+    MediaStart:
+      type: object
+      required: [kind, target]
+      properties: {kind: {type: string, enum: [playlist, video]}, target: {type: string}}
     ListenInput:
       type: object
       required: [song, elapsedMs]
       properties: {song: {type: string}, elapsedMs: {type: integer}}
     Library:
       type: object
-      required: [playlists, favorites, saved, artists, recent, top, hot, rising, releases, todayMs, asOf]
+      required: [playlists, favorites, saved, artists, topArtists, recent, top, hot, rising, releases, todayMs, asOf]
       properties:
         playlists: {type: array, items: {$ref: '#/components/schemas/Playlist'}}
+        topArtists: {type: array, items: {$ref: '#/components/schemas/Option'}}
         artists: {type: array, items: {$ref: '#/components/schemas/Option'}}
         favorites: *ids
         saved: *ids

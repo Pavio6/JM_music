@@ -138,6 +138,11 @@ user.call(endpoint, playlist, "PUT", 204)
 user.call(endpoint, playlist, "PUT", 409)
 second = Site("listener", "second")
 assert not any(p["id"] == pl for p in second.call("/me/library")["playlists"])
+start = "/me/starts/" + uuid.uuid4().hex
+for _ in range(2):
+    user.call(start, dict(kind="playlist", target=pl), "PUT", 204)
+second.call(start, dict(kind="playlist", target=pl), "PUT", 404)
+user.call(start, dict(kind="video", target=song), "PUT", 404)
 second.call(endpoint, dict(playlist, version=1), "PUT", 409)
 second.call("/me/favorites/playlist/" + pl, {}, "PUT", 404)
 second.call(endpoint + "?version=1", method="DELETE", expect=409)
@@ -153,6 +158,7 @@ for ms in [12000, 12000, 1000]:
     user.call(event, {"song": song, "elapsedMs": ms}, "PUT", 204)
 snapshot = user.call("/me/library")
 assert snapshot["recent"][0] == song and snapshot["favorites"].count(song) == 1
+assert snapshot["topArtists"]
 assert snapshot["todayMs"] >= 12000 and song not in snapshot["releases"]
 user.call(fav, method="DELETE", expect=204)
 old = user.call("/me/queue")
@@ -212,8 +218,17 @@ admin.call(placement, dict(schedule, start=now + 100), "PUT", 204)
 assert not any(item["id"] == song for item in user.call("/me/placements"))
 admin.call(placement, schedule, "PUT", 204)
 assert any(item["id"] == song for item in user.call("/me/placements"))
-for section in ["Placements", "Filters", "Artists", "Albums"]:
-    assert "rows" in admin.call("/admin/operations?section=" + section + "&page=1")
+for section in [
+    "Placements",
+    "Filters",
+    "Artists",
+    "Albums",
+    "Daily plays",
+    "Top tracks",
+]:
+    assert "rows" in admin.call(
+        "/admin/operations?section=" + section.replace(" ", "+") + "&page=1"
+    )
 action("hide", [comment["id"]])
 assert all(x["id"] != comment["id"] for x in user.call(comment_path))
 action("restore", [comment["id"]])

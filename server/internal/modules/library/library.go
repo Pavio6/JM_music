@@ -24,7 +24,7 @@ type Playlist struct {
 }
 type Artist struct{ ID, Name string }
 type Snapshot struct {
-	Artists                                              []Artist
+	Artists, TopArtists                                  []Artist
 	Playlists                                            []Playlist
 	Favorites, Saved, Recent, Top, Hot, Rising, Releases []string
 	TodayMS                                              int64
@@ -168,6 +168,11 @@ func (s Service) Listen(ctx context.Context, user, event, song string, elapsed i
 	if stored != song {
 		return platform.ErrConflict
 	}
+	if credited {
+		if _, e = tx.ExecContext(ctx, `INSERT INTO pending_days SELECT DATE(started_at) FROM listens WHERE user_id=? AND event_id=? ON DUPLICATE KEY UPDATE play_day=play_day`, user, event); e != nil {
+			return e
+		}
+	}
 	return tx.Commit()
 }
 
@@ -252,6 +257,21 @@ func (s Service) Snapshot(ctx context.Context, user string) (Snapshot, error) {
 		out.Artists = append(out.Artists, a)
 	}
 	if e = artists.Err(); e != nil {
+		return out, e
+	}
+	leaders, e := tx.QueryContext(ctx, `SELECT a.id,a.name FROM listens l JOIN songs s ON l.song_id=s.id JOIN albums b ON s.album_id=b.id JOIN artists a ON b.artist_id=a.id WHERE l.user_id=? AND l.credited AND s.status='published' GROUP BY a.id ORDER BY COUNT(*) DESC,a.id LIMIT 10`, user)
+	if e != nil {
+		return out, e
+	}
+	defer leaders.Close()
+	for leaders.Next() {
+		var a Artist
+		if e = leaders.Scan(&a.ID, &a.Name); e != nil {
+			return out, e
+		}
+		out.TopArtists = append(out.TopArtists, a)
+	}
+	if e = leaders.Err(); e != nil {
 		return out, e
 	}
 	return out, tx.Commit()

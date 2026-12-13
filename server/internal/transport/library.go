@@ -15,7 +15,11 @@ func (h handler) Library(c *gin.Context) {
 	for i, a := range x.Artists {
 		artists[i] = Option{Id: a.ID, Name: a.Name}
 	}
-	respond(c, 200, Library{Artists: artists, Playlists: lists, Favorites: x.Favorites, Saved: x.Saved, Recent: x.Recent, Top: x.Top, Hot: x.Hot, Rising: x.Rising, Releases: x.Releases, TodayMs: x.TodayMS, AsOf: x.AsOf}, e)
+	top := make([]Option, len(x.TopArtists))
+	for i, a := range x.TopArtists {
+		top[i] = Option{Id: a.ID, Name: a.Name}
+	}
+	respond(c, 200, Library{TopArtists: top, Artists: artists, Playlists: lists, Favorites: x.Favorites, Saved: x.Saved, Recent: x.Recent, Top: x.Top, Hot: x.Hot, Rising: x.Rising, Releases: x.Releases, TodayMs: x.TodayMS, AsOf: x.AsOf}, e)
 }
 func (h handler) SavePlaylist(c *gin.Context, id string) {
 	var p PlaylistInput
@@ -31,6 +35,12 @@ func (h handler) Favorite(c *gin.Context, kind, id string) {
 }
 func (h handler) Unfavorite(c *gin.Context, kind, id string) {
 	respond(c, 204, nil, h.collections.Favorite(c.Request.Context(), actor(c).ID, kind, id, false))
+}
+func (h handler) StartMedia(c *gin.Context, id string) {
+	var body MediaStart
+	if bind(c, &body) {
+		respond(c, 204, nil, h.collections.Start(c.Request.Context(), actor(c).ID, id, string(body.Kind), body.Target))
+	}
 }
 func (h handler) RecordListen(c *gin.Context, id string) {
 	var p ListenInput

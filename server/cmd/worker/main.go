@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Pavio6/JM_music/server/internal/app"
+	"github.com/Pavio6/JM_music/server/internal/modules/library"
 	"github.com/Pavio6/JM_music/server/internal/modules/media"
 )
 
@@ -18,6 +19,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	r := app.Open()
+	go library.Service{DB: r.DB}.RunArchive(ctx)
 	s := media.Service{DB: r.DB, Objects: r.Objects}
 	for ctx.Err() == nil {
 		job, cancel := context.WithTimeout(ctx, 90*time.Second)

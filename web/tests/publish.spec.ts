@@ -81,8 +81,12 @@ test("publish, search, play across navigation and restore a paused queue", async
   await shot(page, "operations");
   const listener = await context.newPage();
   await signIn(listener);
-  await expect(listener.locator(".hero")).toContainText(title);
+  await expect(
+    listener.locator(".track").filter({ hasText: title }),
+  ).toBeVisible();
   await shot(listener, "home");
+  // An active editorial slot may feature an older release on the home page.
+  await listener.locator('a[href="/playlists/latest"]').click();
   await listener.locator('a[href^="/artists/"]').first().click();
   await expect(listener.locator(".collection h1")).toContainText("Neon Atlas");
   await listener.getByRole("button", { name: "Follow", exact: true }).click();

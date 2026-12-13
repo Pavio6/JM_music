@@ -18,6 +18,20 @@ const views = {
   releases: "New 50",
 } as const;
 
+export function recordStart(kind: "video" | "playlist", target: string) {
+  const event = id();
+  // A retry must reuse the event key even when the first response was lost.
+  const send = () =>
+    unwrap(
+      api.PUT("/me/starts/{id}", {
+        params: { path: { id: event } },
+        body: { kind, target },
+      }),
+    );
+  void send()
+    .catch(send)
+    .catch(() => undefined);
+}
 export function useListening(audio: HTMLAudioElement) {
   const client = useQueryClient();
   const session = useRef<
@@ -171,7 +185,7 @@ export function LibraryPanel({
   disabled,
 }: {
   library: Library;
-  play: (songs: Song[], index: number) => void;
+  play: (songs: Song[], index: number, playlist?: string) => void;
   disabled: boolean;
 }) {
   const { t } = useTranslation();
@@ -215,6 +229,20 @@ export function LibraryPanel({
         {t("Updated")} {new Date(data.data.asOf).toLocaleTimeString()}
       </small>
       <div className="tabs">
+        {data.data.topArtists.length > 0 && (
+          <details>
+            <summary>{t("Top artists")}</summary>
+            {data.data.topArtists.map((a, i) => (
+              <NavLink
+                key={a.id}
+                className="credit-link"
+                to={"/artists/" + a.id}
+              >
+                {i + 1} · {a.name}
+              </NavLink>
+            ))}
+          </details>
+        )}
         {data.data.artists.map((a) => (
           <NavLink className="credit-link" key={a.id} to={"/artists/" + a.id}>
             {a.name}
@@ -337,7 +365,7 @@ export function LibraryPanel({
           <button
             className="primary"
             disabled={disabled}
-            onClick={() => play(rows, 0)}
+            onClick={() => play(rows, 0, selected?.id)}
           >
             {t("Play all")}
           </button>
@@ -368,7 +396,7 @@ export function LibraryPanel({
             <button
               disabled={disabled}
               className="mini-song"
-              onClick={() => play(rows, i)}
+              onClick={() => play(rows, i, selected?.id)}
             >
               <img alt="" src={song.cover} />
               <span>

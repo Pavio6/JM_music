@@ -646,6 +646,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/starts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["StartMedia"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/listens/{id}": {
         parameters: {
             query?: never;
@@ -862,12 +880,18 @@ export interface components {
             id: string;
             mine: boolean;
         };
+        MediaStart: {
+            /** @enum {string} */
+            kind: "playlist" | "video";
+            target: string;
+        };
         ListenInput: {
             song: string;
             elapsedMs: number;
         };
         Library: {
             playlists: components["schemas"]["Playlist"][];
+            topArtists: components["schemas"]["Option"][];
             artists: components["schemas"]["Option"][];
             favorites: string[];
             saved: string[];
@@ -2063,6 +2087,31 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    StartMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MediaStart"];
+            };
+        };
         responses: {
             /** @description Done */
             204: {

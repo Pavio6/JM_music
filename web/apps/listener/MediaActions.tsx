@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, unwrap, type Song } from "@jm/api-client";
 
+import { recordStart } from "./Library";
 export function MediaActions({
   song,
   audio,
@@ -13,6 +14,7 @@ export function MediaActions({
   const [url, setUrl] = useState("");
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const counted = useRef(false);
   const player = useRef<HTMLVideoElement>(null);
   const [lifetime] = useState(() => new AbortController());
   useEffect(() => {
@@ -44,6 +46,7 @@ export function MediaActions({
         link.click();
       } else {
         audio.pause();
+        counted.current = false;
         setUrl(result.url);
       }
     } catch {
@@ -76,6 +79,12 @@ export function MediaActions({
           autoPlay
           src={url}
           onPlay={() => audio.pause()}
+          onPlaying={() => {
+            if (!counted.current) {
+              counted.current = true;
+              recordStart("video", song.id);
+            }
+          }}
           onError={() => {
             setError(true);
             setUrl("");

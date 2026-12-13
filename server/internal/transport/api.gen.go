@@ -11,6 +11,12 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for MediaStartKind.
+const (
+	MediaStartKindPlaylist MediaStartKind = "playlist"
+	MediaStartKindVideo    MediaStartKind = "video"
+)
+
 // Defines values for OperationInputAction.
 const (
 	BlockTerm       OperationInputAction = "blockTerm"
@@ -47,11 +53,11 @@ const (
 
 // Defines values for SearchParamsField.
 const (
-	SearchParamsFieldAlbum  SearchParamsField = "album"
-	SearchParamsFieldAll    SearchParamsField = "all"
-	SearchParamsFieldArtist SearchParamsField = "artist"
-	SearchParamsFieldTrack  SearchParamsField = "track"
-	SearchParamsFieldVideo  SearchParamsField = "video"
+	Album  SearchParamsField = "album"
+	All    SearchParamsField = "all"
+	Artist SearchParamsField = "artist"
+	Track  SearchParamsField = "track"
+	Video  SearchParamsField = "video"
 )
 
 // Comment defines model for Comment.
@@ -117,17 +123,18 @@ type InboxEvent struct {
 
 // Library defines model for Library.
 type Library struct {
-	Artists   []Option   `json:"artists"`
-	AsOf      string     `json:"asOf"`
-	Favorites []string   `json:"favorites"`
-	Hot       []string   `json:"hot"`
-	Playlists []Playlist `json:"playlists"`
-	Recent    []string   `json:"recent"`
-	Releases  []string   `json:"releases"`
-	Rising    []string   `json:"rising"`
-	Saved     []string   `json:"saved"`
-	TodayMs   int64      `json:"todayMs"`
-	Top       []string   `json:"top"`
+	Artists    []Option   `json:"artists"`
+	AsOf       string     `json:"asOf"`
+	Favorites  []string   `json:"favorites"`
+	Hot        []string   `json:"hot"`
+	Playlists  []Playlist `json:"playlists"`
+	Recent     []string   `json:"recent"`
+	Releases   []string   `json:"releases"`
+	Rising     []string   `json:"rising"`
+	Saved      []string   `json:"saved"`
+	TodayMs    int64      `json:"todayMs"`
+	Top        []string   `json:"top"`
+	TopArtists []Option   `json:"topArtists"`
 }
 
 // ListenInput defines model for ListenInput.
@@ -135,6 +142,15 @@ type ListenInput struct {
 	ElapsedMs int    `json:"elapsedMs"`
 	Song      string `json:"song"`
 }
+
+// MediaStart defines model for MediaStart.
+type MediaStart struct {
+	Kind   MediaStartKind `json:"kind"`
+	Target string         `json:"target"`
+}
+
+// MediaStartKind defines model for MediaStart.Kind.
+type MediaStartKind string
 
 // Message defines model for Message.
 type Message struct {
@@ -410,6 +426,9 @@ type SaveProfileJSONRequestBody = ProfileInput
 // SaveQueueJSONRequestBody defines body for SaveQueue for application/json ContentType.
 type SaveQueueJSONRequestBody = Queue
 
+// StartMediaJSONRequestBody defines body for StartMedia for application/json ContentType.
+type StartMediaJSONRequestBody = MediaStart
+
 // RegisterJSONRequestBody defines body for Register for application/json ContentType.
 type RegisterJSONRequestBody = Registration
 
@@ -553,6 +572,9 @@ type ServerInterface interface {
 
 	// (PUT /me/queue)
 	SaveQueue(c *gin.Context)
+
+	// (PUT /me/starts/{id})
+	StartMedia(c *gin.Context, id string)
 
 	// (POST /registration-challenges)
 	Challenge(c *gin.Context)
@@ -1561,6 +1583,30 @@ func (siw *ServerInterfaceWrapper) SaveQueue(c *gin.Context) {
 	siw.Handler.SaveQueue(c)
 }
 
+// StartMedia operation middleware
+func (siw *ServerInterfaceWrapper) StartMedia(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.StartMedia(c, id)
+}
+
 // Challenge operation middleware
 func (siw *ServerInterfaceWrapper) Challenge(c *gin.Context) {
 
@@ -1862,6 +1908,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.PUT(options.BaseURL+"/me/profile", wrapper.SaveProfile)
 	router.GET(options.BaseURL+"/me/queue", wrapper.Queue)
 	router.PUT(options.BaseURL+"/me/queue", wrapper.SaveQueue)
+	router.PUT(options.BaseURL+"/me/starts/:id", wrapper.StartMedia)
 	router.POST(options.BaseURL+"/registration-challenges", wrapper.Challenge)
 	router.POST(options.BaseURL+"/registrations", wrapper.Register)
 	router.GET(options.BaseURL+"/search", wrapper.Search)
