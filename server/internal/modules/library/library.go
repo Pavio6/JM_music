@@ -203,30 +203,59 @@ func (s Service) Listen(ctx context.Context, user, event, song string, elapsed i
 	}
 	defer tx.Rollback()
 	var duration int
-	if e = tx.QueryRowContext(ctx, `SELECT a.duration_ms FROM songs s JOIN assets a ON a.id=s.audio_id WHERE s.id=? AND s.status='published' FOR SHARE`, song).Scan(&duration); e != nil {
+	var received time.Time
+	if e = tx.QueryRowContext(ctx, `SELECT a.duration_ms,UTC_TIMESTAMP(3) FROM songs s JOIN assets a ON a.id=s.audio_id WHERE s.id=? AND s.status='published' FOR SHARE`, song).Scan(&duration, &received); e != nil {
 		return e
 	}
 	if elapsed > duration {
 		return platform.ErrInvalid
 	}
-	credited := elapsed >= min(30000, (duration+1)/2)
-	_, e = tx.ExecContext(ctx, `INSERT INTO listens(user_id,event_id,song_id,elapsed_ms,credited,started_at) VALUES(?,?,?,?,?,UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE elapsed_ms=GREATEST(elapsed_ms,?),credited=credited OR ?`, user, event, song, elapsed, credited, elapsed, credited)
+	if e = recordListen(ctx, tx, user, event, song, elapsed, elapsed >= min(30000, (duration+1)/2), received); e != nil {
+		return e
+	}
+	return tx.Commit()
+}
+
+func recordListen(ctx context.Context, tx *sql.Tx, user, event, song string, elapsed int, credited bool, received time.Time) error {
+	// Lock the event before computing the delta, including concurrent first reports.
+	start := received.Add(-time.Duration(elapsed) * time.Millisecond)
+	_, e := tx.ExecContext(ctx, `INSERT INTO listens(user_id,event_id,song_id,elapsed_ms,credited,started_at) VALUES(?,?,?,0,FALSE,?) ON DUPLICATE KEY UPDATE event_id=event_id`, user, event, song, start)
 	if e != nil {
 		return e
 	}
 	var stored string
-	if e = tx.QueryRowContext(ctx, "SELECT song_id FROM listens WHERE user_id=? AND event_id=?", user, event).Scan(&stored); e != nil {
+	var previous int
+	var wasCredited bool
+	if e = tx.QueryRowContext(ctx, "SELECT song_id,elapsed_ms,credited FROM listens WHERE user_id=? AND event_id=? FOR UPDATE", user, event).Scan(&stored, &previous, &wasCredited); e != nil {
 		return e
 	}
 	if stored != song {
 		return platform.ErrConflict
 	}
-	if credited {
-		if _, e = tx.ExecContext(ctx, `INSERT INTO pending_days SELECT DATE(started_at) FROM listens WHERE user_id=? AND event_id=? ON DUPLICATE KEY UPDATE play_day=play_day`, user, event); e != nil {
+	if elapsed <= previous {
+		return nil
+	}
+	if _, e = tx.ExecContext(ctx, `UPDATE listens SET elapsed_ms=?,credited=credited OR ? WHERE user_id=? AND event_id=?`, elapsed, credited, user, event); e != nil {
+		return e
+	}
+	// Anchor only the new audible interval at server receipt. Gaps between reports may be pauses.
+	for cursor := received.Add(-time.Duration(elapsed-previous) * time.Millisecond); cursor.Before(received); {
+		day := cursor.UTC().Truncate(24 * time.Hour)
+		end := day.Add(24 * time.Hour)
+		if end.After(received) {
+			end = received
+		}
+		ms := end.Sub(cursor).Milliseconds()
+		if _, e = tx.ExecContext(ctx, `INSERT INTO listen_days(user_id,play_day,event_id,elapsed_ms) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE elapsed_ms=elapsed_ms+?`, user, day, event, ms, ms); e != nil {
 			return e
 		}
+		cursor = end
 	}
-	return tx.Commit()
+	// The archive counts starts, not duration buckets. A crossing must not create a second play.
+	if credited && !wasCredited {
+		_, e = tx.ExecContext(ctx, `INSERT INTO pending_days SELECT DATE(started_at) FROM listens WHERE user_id=? AND event_id=? ON DUPLICATE KEY UPDATE play_day=play_day`, user, event)
+	}
+	return e
 }
 
 func (s Service) Snapshot(ctx context.Context, user string) (Snapshot, error) {
@@ -265,7 +294,7 @@ func (s Service) Snapshot(ctx context.Context, user string) (Snapshot, error) {
 	if e = rows.Err(); e != nil {
 		return out, e
 	}
-	if e = tx.QueryRowContext(ctx, "SELECT COALESCE(SUM(elapsed_ms),0) FROM listens WHERE user_id=? AND started_at>=UTC_DATE()", user).Scan(&out.TodayMS); e != nil {
+	if e = tx.QueryRowContext(ctx, "SELECT COALESCE(SUM(elapsed_ms),0) FROM listen_days WHERE user_id=? AND play_day=UTC_DATE()", user).Scan(&out.TodayMS); e != nil {
 		return out, e
 	}
 	// Use one read snapshot so the charts and library agree on publication status.

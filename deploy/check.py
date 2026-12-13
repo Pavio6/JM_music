@@ -167,12 +167,16 @@ user.call(endpoint, dict(playlist, version=1, ids=[song]), "PUT", 204)
 user.call(endpoint + "?version=1", method="DELETE", expect=409)
 user.call(endpoint + "?version=2", method="DELETE", expect=204)
 event = "/me/listens/" + uuid.uuid4().hex
+report_start = time.time()
 for ms in [12000, 12000, 1000]:
     user.call(event, {"song": song, "elapsedMs": ms}, "PUT", 204)
 snapshot = user.call("/me/library")
 assert snapshot["recent"][0] == song and snapshot["favorites"].count(song) == 1
 assert snapshot["topArtists"]
-assert snapshot["todayMs"] >= 12000 and song not in snapshot["releases"]
+# The first report can span midnight, so only require the portion inside today.
+assert song not in snapshot["releases"]
+if report_start % 86400 >= 12 and report_start // 86400 == time.time() // 86400:
+    assert snapshot["todayMs"] >= 12000
 user.call(fav, method="DELETE", expect=204)
 assert not user.call("/search?ids=" + song)[0]["liked"]
 old = user.call("/me/queue")
