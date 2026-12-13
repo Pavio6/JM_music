@@ -7,7 +7,7 @@ INSERT INTO artists (id,name) VALUES (?,?);
 -- name: AddAlbum :exec
 INSERT INTO albums (id,artist_id,name) VALUES (?,?,?);
 -- name: Songs :many
-SELECT s.id,s.name,s.status,a.name AS artist,b.name AS album,c.object_key AS cover, t.duration_ms
+SELECT s.id,s.name,s.status,a.name AS artist,b.name AS album,c.object_key AS cover, t.duration_ms,s.video_id,s.downloadable
 FROM songs s JOIN albums b ON b.id=s.album_id JOIN artists a ON a.id=b.artist_id
 JOIN assets c ON c.id=s.cover_id JOIN assets t ON t.id=s.audio_id
 WHERE (s.status='published' OR s.owner_id=sqlc.arg(studio_owner))

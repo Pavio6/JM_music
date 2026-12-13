@@ -37,6 +37,7 @@ const (
 	Audio  UploadRequestKind = "audio"
 	Cover  UploadRequestKind = "cover"
 	Lyrics UploadRequestKind = "lyrics"
+	Video  UploadRequestKind = "video"
 )
 
 // Comment defines model for Comment.
@@ -71,11 +72,13 @@ type Credentials struct {
 
 // DraftInput defines model for DraftInput.
 type DraftInput struct {
-	AlbumId string  `json:"albumId"`
-	Audio   string  `json:"audio"`
-	Cover   string  `json:"cover"`
-	Lyrics  *string `json:"lyrics,omitempty"`
-	Name    string  `json:"name"`
+	AlbumId      string  `json:"albumId"`
+	Audio        string  `json:"audio"`
+	Cover        string  `json:"cover"`
+	Downloadable *bool   `json:"downloadable,omitempty"`
+	Lyrics       *string `json:"lyrics,omitempty"`
+	Name         string  `json:"name"`
+	Video        *string `json:"video,omitempty"`
 }
 
 // Feedback defines model for Feedback.
@@ -229,13 +232,15 @@ type Session struct {
 
 // Song defines model for Song.
 type Song struct {
-	Album      string `json:"album"`
-	Artist     string `json:"artist"`
-	Cover      string `json:"cover"`
-	DurationMs int    `json:"durationMs"`
-	Id         string `json:"id"`
-	Name       string `json:"name"`
-	Status     string `json:"status"`
+	Album        string `json:"album"`
+	Artist       string `json:"artist"`
+	Cover        string `json:"cover"`
+	Downloadable bool   `json:"downloadable"`
+	DurationMs   int    `json:"durationMs"`
+	Id           string `json:"id"`
+	Name         string `json:"name"`
+	Status       string `json:"status"`
+	Video        bool   `json:"video"`
 }
 
 // Status defines model for Status.
@@ -463,8 +468,14 @@ type ServerInterface interface {
 	// (POST /sessions)
 	Login(c *gin.Context)
 
+	// (POST /songs/{id}/download-grants)
+	Download(c *gin.Context, id string)
+
 	// (POST /songs/{id}/playback-grants)
 	Grant(c *gin.Context, id string)
+
+	// (POST /songs/{id}/video-grants)
+	Video(c *gin.Context, id string)
 
 	// (POST /uploads)
 	Upload(c *gin.Context)
@@ -1322,6 +1333,30 @@ func (siw *ServerInterfaceWrapper) Login(c *gin.Context) {
 	siw.Handler.Login(c)
 }
 
+// Download operation middleware
+func (siw *ServerInterfaceWrapper) Download(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Download(c, id)
+}
+
 // Grant operation middleware
 func (siw *ServerInterfaceWrapper) Grant(c *gin.Context) {
 
@@ -1344,6 +1379,30 @@ func (siw *ServerInterfaceWrapper) Grant(c *gin.Context) {
 	}
 
 	siw.Handler.Grant(c, id)
+}
+
+// Video operation middleware
+func (siw *ServerInterfaceWrapper) Video(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Video(c, id)
 }
 
 // Upload operation middleware
@@ -1472,7 +1531,9 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.PUT(options.BaseURL+"/me/queue", wrapper.SaveQueue)
 	router.GET(options.BaseURL+"/search", wrapper.Search)
 	router.POST(options.BaseURL+"/sessions", wrapper.Login)
+	router.POST(options.BaseURL+"/songs/:id/download-grants", wrapper.Download)
 	router.POST(options.BaseURL+"/songs/:id/playback-grants", wrapper.Grant)
+	router.POST(options.BaseURL+"/songs/:id/video-grants", wrapper.Video)
 	router.POST(options.BaseURL+"/uploads", wrapper.Upload)
 	router.GET(options.BaseURL+"/uploads/:id", wrapper.UploadStatus)
 	router.POST(options.BaseURL+"/uploads/:id/complete", wrapper.Complete)

@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"strings"
 )
 
@@ -99,7 +100,7 @@ func (q *Queries) Artists(ctx context.Context) ([]Artist, error) {
 }
 
 const songs = `-- name: Songs :many
-SELECT s.id,s.name,s.status,a.name AS artist,b.name AS album,c.object_key AS cover, t.duration_ms
+SELECT s.id,s.name,s.status,a.name AS artist,b.name AS album,c.object_key AS cover, t.duration_ms,s.video_id,s.downloadable
 FROM songs s JOIN albums b ON b.id=s.album_id JOIN artists a ON a.id=b.artist_id
 JOIN assets c ON c.id=s.cover_id JOIN assets t ON t.id=s.audio_id
 WHERE (s.status='published' OR s.owner_id=?)
@@ -117,13 +118,15 @@ type SongsParams struct {
 }
 
 type SongsRow struct {
-	ID         string
-	Name       string
-	Status     string
-	Artist     string
-	Album      string
-	Cover      string
-	DurationMs int32
+	ID           string
+	Name         string
+	Status       string
+	Artist       string
+	Album        string
+	Cover        string
+	DurationMs   int32
+	VideoID      sql.NullString
+	Downloadable bool
 }
 
 func (q *Queries) Songs(ctx context.Context, arg SongsParams) ([]SongsRow, error) {
@@ -157,6 +160,8 @@ func (q *Queries) Songs(ctx context.Context, arg SongsParams) ([]SongsRow, error
 			&i.Album,
 			&i.Cover,
 			&i.DurationMs,
+			&i.VideoID,
+			&i.Downloadable,
 		); err != nil {
 			return nil, err
 		}

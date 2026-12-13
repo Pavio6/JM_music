@@ -55,6 +55,19 @@ func (b *Bucket) URL(ctx context.Context, key string) (string, error) {
 	return r.URL, nil
 }
 
+// Download signs the attachment header so a browser cannot change the disposition.
+func (b *Bucket) Download(ctx context.Context, key, mime string) (string, error) {
+	name := "track.mp3"
+	if mime == "audio/wav" {
+		name = "track.wav"
+	}
+	r, e := b.signer.PresignGetObject(ctx, &s3.GetObjectInput{Bucket: &b.name, Key: &key, ResponseContentDisposition: aws.String("attachment; filename=" + name)}, s3.WithPresignExpires(time.Minute))
+	if e != nil {
+		return "", e
+	}
+	return r.URL, nil
+}
+
 // Read limits memory even if the upload differs from the declared length.
 func (b *Bucket) Read(ctx context.Context, key string, size int64) ([]byte, error) {
 	r, e := b.client.GetObject(ctx, &s3.GetObjectInput{Bucket: &b.name, Key: &key})
