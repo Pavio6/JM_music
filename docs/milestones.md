@@ -27,7 +27,7 @@ The manual read-only workflow is restricted to `main` and calls full regression 
 
 ## Historical M0–M2 delivery record
 
-Scope: local development, one operator and one listener, synthetic assets only. Legacy baseline: `main@e57d125`. This is an engineering preview, not approval to replace a running installation. [Local setup](../README.md) · [Plan](../GO_REACT_REBUILD_PLAN.md) · [GitHub handoff](github.md)
+Scope: local development, one operator and one listener, synthetic assets only. Legacy baseline: `main@e57d125`. This is an engineering preview, not approval to replace a running installation. [Local setup](../README.md) · [GitHub handoff](github.md)
 
 ## M0 — Evidence and decisions
 

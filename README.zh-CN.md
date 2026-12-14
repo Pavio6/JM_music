@@ -1,6 +1,6 @@
 # JM Music 本地开发版
 
-[English](README.md) · [开发方案](GO_REACT_REBUILD_PLAN.md) · [阶段验收及待办](docs/milestones.md)
+[English](README.md) · [阶段验收及待办](docs/milestones.md)
 
 当前分支包含 Go + React 的 [M3–M5 开发预览和验收清单](docs/milestones.md)，旧 Java/Vue 代码保存在 `e57d125`。[离线迁移工具](docs/offline-rehearsal.md)仅用合成快照演练，尚未导入真实历史数据。仅用于本机开发，不要开放公网访问。
 
