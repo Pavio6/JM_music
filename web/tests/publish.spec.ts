@@ -55,8 +55,45 @@ test("publish, search, play across navigation and restore a paused queue", async
     .locator("input[name=video]")
     .setInputFiles("../server/internal/modules/media/testdata/orbit.mp4");
   await page.getByLabel("Allow audio downloads").check();
+  const create = page.getByRole("button", { name: "Create draft" });
+  for (const width of [1440, 1024, 768, 390, 360]) {
+    await page.setViewportSize({ width, height: 820 });
+    await create.scrollIntoViewIfNeeded();
+    await expect(create).toBeInViewport();
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const controls = document.querySelectorAll(
+            "aside input, aside select, aside button",
+          );
+          return (
+            document.documentElement.scrollWidth <= innerWidth &&
+            Array.from(controls).every((el) => {
+              const box = el.getBoundingClientRect();
+              return box.left >= 0 && box.right <= innerWidth;
+            })
+          );
+        }),
+      )
+      .toBe(true);
+    await page
+      .locator("aside")
+      .screenshot({ path: testInfo.outputPath(`form-${width}.png`) });
+  }
   await shot(page, "publish");
-  await page.getByRole("button", { name: "Create draft" }).click();
+  await page.route("**/api/v1/uploads", (route) =>
+    route.fulfill({ status: 503 }),
+  );
+  await create.click();
+  await expect(page.locator(".files [role=alert]")).toBeVisible();
+  await page.unroute("**/api/v1/uploads");
+  await expect(page.getByLabel("Track title")).toHaveValue(title);
+  for (const field of ["audio", "cover", "lyrics", "video"]) {
+    await expect(page.locator(`input[name=${field}]`)).not.toHaveValue("");
+  }
+  await expect(page.getByLabel("Allow audio downloads")).toBeChecked();
+  await create.click();
+  await expect(page.locator(".files button")).toBeDisabled();
   await expect(page.getByLabel("Track title")).toBeDisabled();
   const row = page.locator("article").filter({ hasText: title });
   await row.getByRole("button", { name: "Preview" }).click();
@@ -73,6 +110,7 @@ test("publish, search, play across navigation and restore a paused queue", async
   await shot(page, "studio");
   await row.getByRole("button", { name: "Publish" }).click();
   await expect(row).toContainText("Published");
+  await page.setViewportSize({ width: 1440, height: 820 });
   await page.getByRole("button", { name: "Operations" }).click();
   await expect(page.locator(".metrics article")).toHaveCount(6);
   await page.getByRole("button", { name: "Tracks", exact: true }).click();

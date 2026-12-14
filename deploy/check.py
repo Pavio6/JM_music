@@ -37,7 +37,13 @@ class Site:
                 Request(self.url + path, data, self.headers, method=method), timeout=10
             ) as res:
                 if "Set-Cookie" in res.headers:
-                    self.headers["Cookie"] = res.headers["Set-Cookie"].split(";")[0]
+                    cookie, *attributes = res.headers["Set-Cookie"].split("; ")
+                    assert {"HttpOnly", "SameSite=Lax", "Path=/api/v1"} <= set(
+                        attributes
+                    )
+                    if path.endswith("/sessions"):
+                        assert "Max-Age=28800" in attributes
+                    self.headers["Cookie"] = cookie
                 assert expect is None or res.status == expect, path
                 return json.loads(res.read() or "null")
         except HTTPError as err:
@@ -45,7 +51,7 @@ class Site:
                 raise AssertionError((path, err.code, err.read())) from None
 
 
-def upload(kind, ext):
+def upload(kind, ext, expected="ready"):
     data = (
         Path(__file__).resolve().parents[1] / ".local/sample" / ("orbit." + ext)
     ).read_bytes()
@@ -58,9 +64,10 @@ def upload(kind, ext):
         admin.call(path + "/complete", {}, expect=204)
     for _ in range(80):
         state = admin.call(path)["status"]
-        if state == "ready":
+        if state in ("ready", "failed"):
+            assert state == expected, (kind, state)
+            auditor.call(path, expect=404)
             return ticket["id"]
-        assert state != "failed", kind
         time.sleep(0.25)
     raise AssertionError("Worker timeout")
 
@@ -85,17 +92,18 @@ user.call("/admin/artists", expect=403)
 name = "Orbit " + uuid.uuid4().hex[:8]
 artist = admin.call("/admin/artists", {"name": "JM Ensemble " + name})
 album = admin.call("/admin/albums", {"name": "Night Studies", "artistId": artist["id"]})
-draft = admin.call(
-    "/admin/songs",
-    {
-        "name": name,
-        "albumId": album["id"],
-        "audio": upload("audio", "wav"),
-        "cover": upload("cover", "png"),
-        "lyrics": upload("lyrics", "lrc"),
-    },
-)
-song = draft["id"]
+failed = upload("audio", "png", expected="failed")
+track = {
+    "name": name,
+    "albumId": album["id"],
+    "audio": failed,
+    "cover": upload("cover", "png"),
+    "lyrics": upload("lyrics", "lrc"),
+}
+admin.call("/admin/songs", track, expect=400)
+track["audio"] = upload("audio", "wav")
+song = admin.call("/admin/songs", track)["id"]
+assert all(row["id"] != song for row in auditor.call("/admin/songs") or [])
 path = "/songs/" + song + "/playback-grants"
 for purpose in ["download", "video"]:
     user.call("/songs/" + song + "/" + purpose + "-grants", {}, expect=404)
@@ -277,6 +285,7 @@ preserved = uuid.uuid4().hex
 edit = "/me/playlists/" + preserved
 user.call(edit, playlist, "PUT", 204)
 action("unpublish", [song])
+user.call(path, {}, expect=404)
 projected = next(
     p for p in user.call("/me/library")["playlists"] if p["id"] == preserved
 )

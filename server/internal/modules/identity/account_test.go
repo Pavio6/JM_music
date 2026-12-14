@@ -59,4 +59,21 @@ func TestEnrollment(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer s.Logout(ctx, "listener", token)
+	if _, e = s.Resolve(ctx, "listener", token); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = s.Resolve(ctx, "admin", token); !errors.Is(e, platform.ErrAuth) {
+		t.Fatal("listener session accepted by Studio")
+	}
+	key := "jm:v1:listener:" + token
+	ttl, e := r.Cache.TTL(ctx, key).Result()
+	if e != nil || ttl < 8*time.Hour-time.Minute || ttl > 8*time.Hour {
+		t.Fatalf("unexpected session TTL: %s (%v)", ttl, e)
+	}
+	if expired, err := r.Cache.Expire(ctx, key, 0).Result(); err != nil || !expired {
+		t.Fatalf("could not expire disposable session: %v", err)
+	}
+	if _, e = s.Resolve(ctx, "listener", token); !errors.Is(e, platform.ErrAuth) {
+		t.Fatal("expired session remained valid")
+	}
 }
