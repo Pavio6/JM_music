@@ -15,7 +15,7 @@ services:
       timeout: 3s
       retries: 40
   cache:
-    image: redis:7-alpine
+    image: redis:8-alpine
     ports: ['127.0.0.1:16379:6379']
     healthcheck:
       test: ['CMD', 'redis-cli', 'ping']
